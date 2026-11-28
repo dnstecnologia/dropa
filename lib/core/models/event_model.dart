@@ -22,8 +22,23 @@ class EventModel {
   final String prizeType; // 'dinheiro' ou 'objeto'
   final String? prizeImageUrl; // URL da imagem PNG do prêmio
   final String difficulty; // ex: 'Média'
+  final String? creatorName;
+  final String? creatorInstagram;
+  final String? tenantId;
+  final String moderationStatus;
 
   String get description => fullDescription;
+
+  String? get normalizedCreatorInstagram {
+    final raw = creatorInstagram?.trim();
+    if (raw == null || raw.isEmpty) return null;
+    var clean = raw;
+    clean = clean.replaceAll(RegExp(r'^https?://(www\.)?instagram\.com/', caseSensitive: false), '');
+    clean = clean.split('?').first.split('/').first.trim();
+    clean = clean.replaceFirst(RegExp(r'^@+'), '').trim();
+    if (clean.isEmpty) return null;
+    return '@$clean';
+  }
 
   EventModel({
     required this.id,
@@ -44,6 +59,10 @@ class EventModel {
     this.prizeType = 'dinheiro',
     this.prizeImageUrl,
     this.difficulty = 'Média',
+    this.creatorName,
+    this.creatorInstagram,
+    this.tenantId,
+    this.moderationStatus = 'approved',
   });
 
   factory EventModel.fromMap(Map<String, dynamic> map) {
@@ -130,6 +149,12 @@ class EventModel {
       prizeType: prizeType,
       prizeImageUrl: prizeImageUrl,
       difficulty: difficulty,
+      creatorName: map['creatorName']?.toString() ?? map['tenantName']?.toString(),
+      creatorInstagram: map['creatorInstagram']?.toString() ??
+          map['instagram']?.toString() ??
+          map['creatorHandle']?.toString(),
+      tenantId: map['tenantId']?.toString(),
+      moderationStatus: map['moderationStatus']?.toString() ?? 'approved',
     );
   }
 
@@ -152,6 +177,8 @@ class EventModel {
       'prizeType': prizeType,
       'prizeImageUrl': prizeImageUrl,
       'difficulty': difficulty,
+      'creatorName': creatorName,
+      'creatorInstagram': creatorInstagram,
       'phases': phases.map((x) => x.toMap()).toList(),
       'enigmas': enigmas.map((x) => x.toMap()).toList(),
     };

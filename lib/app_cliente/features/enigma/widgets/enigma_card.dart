@@ -15,6 +15,20 @@ class EnigmaCard extends StatelessWidget {
 
   const EnigmaCard({super.key, required this.enigma});
 
+  String _objectiveText(String type) {
+    switch (type.toLowerCase()) {
+      case 'qrcode':
+        return 'Objetivo: encontre a placa física e escaneie o QR Code.';
+      case 'gps':
+        return 'Objetivo: chegue a menos de 150m do local para validar.';
+      case 'photo':
+      case 'audio':
+        return 'Objetivo: observe a pista multimídia e responda abaixo.';
+      default:
+        return 'Objetivo: descubra a senha secreta e envie abaixo.';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final hasImage = enigma.imageUrl != null && enigma.imageUrl!.isNotEmpty;
@@ -69,23 +83,26 @@ class EnigmaCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'CÓDICE ANCESTRAL',
+                        enigma.title.isNotEmpty
+                            ? enigma.title.toUpperCase()
+                            : 'DESAFIO ATUAL',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.cinzel(
                           color: AppColors.amareloVale,
                           fontSize: 13,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
+                          letterSpacing: 0.8,
                         ),
                       ),
                       Text(
-                        'Decifre o manuscrito para localizar o tesouro',
-                        maxLines: 1,
+                        _objectiveText(enigma.type),
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.poppins(
-                          color: AppColors.cinzaMedio,
-                          fontSize: 10.5,
+                        style: GoogleFonts.inter(
+                          color: Colors.white70,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],

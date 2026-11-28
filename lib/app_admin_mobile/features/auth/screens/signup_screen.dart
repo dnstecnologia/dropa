@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
-import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
+import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
+import 'package:oenigma/core/utils/app_colors.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -17,7 +17,6 @@ class SignUpScreen extends ConsumerStatefulWidget {
 class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   int _currentStep = 0;
 
-  // Controladores para os campos de texto
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -43,337 +42,362 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     super.dispose();
   }
 
-  void _onStepContinue() {
+  void _onContinue() {
     if (_currentStep == 0) {
       if (_formKeyStep1.currentState!.validate()) {
-        setState(() => _currentStep++);
+        setState(() => _currentStep = 1);
       }
     } else {
       _submitForm();
     }
   }
 
-  void _onStepCancel() {
-    if (_currentStep > 0) {
-      setState(() => _currentStep--);
-    }
-  }
-
   Future<void> _submitForm() async {
-    if (_formKeyStep2.currentState!.validate()) {
-      setState(() => _isLoading = true);
+    if (!_formKeyStep2.currentState!.validate()) return;
 
-      final authRepository = ref.read(authRepositoryProvider);
-      final error = await authRepository.signUpWithEmailAndPassword(
-        email: _emailController.text.trim(),
-        password: _passwordController.text.trim(),
-        fullName: _fullNameController.text.trim(),
-        cpf: _cpfController.text.trim(),
-        birthDate: _birthDateController.text.trim(),
-        phone: _phoneController.text.trim(),
-      );
-      if (mounted) {
-        if (error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error), backgroundColor: Colors.red),
-          );
-        } else {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        }
-        setState(() => _isLoading = false);
-      }
+    setState(() => _isLoading = true);
+
+    final authRepository = ref.read(authRepositoryProvider);
+    final error = await authRepository.signUpWithEmailAndPassword(
+      email: _emailController.text.trim(),
+      password: _passwordController.text.trim(),
+      fullName: _fullNameController.text.trim(),
+      cpf: _cpfController.text.trim(),
+      birthDate: _birthDateController.text.trim(),
+      phone: _phoneController.text.trim(),
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (error != null) {
+      showStudioSnackBar(context, error, isError: true);
+    } else {
+      showStudioSnackBar(context, 'Conta de criador criada com sucesso!');
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
   }
 
-  // --- VALIDAÇÃO DE CPF ---
   String? _validateCpf(String? value) {
     if (value == null || value.isEmpty) return 'Campo obrigatório';
-
-    // Remove caracteres não numéricos para validação
     final cleanCpf = value.replaceAll(RegExp(r'\D'), '');
-
     if (cleanCpf.length != 11) return 'CPF incompleto';
     if (!_isValidCpf(cleanCpf)) return 'CPF inválido';
-
     return null;
   }
 
   bool _isValidCpf(String cpf) {
-    // Rejeita CPFs com todos os números iguais (ex: 111.111.111-11)
     if (RegExp(r'^(\d)\1*$').hasMatch(cpf)) return false;
+    final digits = cpf.split('').map(int.parse).toList();
 
-    // Algoritmo de validação dos dígitos verificadores
-    List<int> digits = cpf.split('').map(int.parse).toList();
-
-    // Primeiro dígito
     int sum1 = 0;
     for (int i = 0; i < 9; i++) {
       sum1 += digits[i] * (10 - i);
     }
-    int remainder1 = sum1 % 11;
-    int digit1 = remainder1 < 2 ? 0 : 11 - remainder1;
+    final rem1 = sum1 % 11;
+    final d1 = rem1 < 2 ? 0 : 11 - rem1;
 
-    // Segundo dígito
     int sum2 = 0;
     for (int i = 0; i < 9; i++) {
       sum2 += digits[i] * (11 - i);
     }
-    sum2 += digit1 * 2;
-    int remainder2 = sum2 % 11;
-    int digit2 = remainder2 < 2 ? 0 : 11 - remainder2;
+    sum2 += d1 * 2;
+    final rem2 = sum2 % 11;
+    final d2 = rem2 < 2 ? 0 : 11 - rem2;
 
-    return digits[9] == digit1 && digits[10] == digit2;
+    return digits[9] == d1 && digits[10] == d2;
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Criar Conta',
-          style: GoogleFonts.orbitron(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
+    return StudioScaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            const StudioGlassHeader(
+              title: 'CADASTRO DE CRIADOR',
+              badgeLabel: 'NOVO PARCEIRO',
+              badgeIcon: FontAwesomeIcons.userPlus,
+              badgeColor: AppColors.verdeVale,
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 20,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildStepIndicator(),
+                    const SizedBox(height: 18),
+                    StudioCard(
+                      padding: const EdgeInsets.all(20),
+                      child: _currentStep == 0
+                          ? _buildStep1Form()
+                          : _buildStep2Form(),
+                    ),
+                    const SizedBox(height: 20),
+                    Row(
+                      children: [
+                        if (_currentStep > 0) ...[
+                          Expanded(
+                            child: SizedBox(
+                              height: 50,
+                              child: OutlinedButton.icon(
+                                onPressed: _isLoading
+                                    ? null
+                                    : () => setState(() => _currentStep = 0),
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.arrowLeft,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                label: Text(
+                                  'VOLTAR',
+                                  style: GoogleFonts.cinzel(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  side: const BorderSide(
+                                    color: EnigmaStudioTokens.border,
+                                    width: 1.2,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                        Expanded(
+                          flex: 2,
+                          child: StudioPrimaryButton(
+                            label: _currentStep == 0
+                                ? 'AVANÇAR'
+                                : 'CONCLUIR CADASTRO',
+                            icon: _currentStep == 0
+                                ? FontAwesomeIcons.arrowRight
+                                : FontAwesomeIcons.check,
+                            backgroundColor: _currentStep == 0
+                                ? AppColors.verdeVale
+                                : AppColors.amareloVale,
+                            foregroundColor: _currentStep == 0
+                                ? Colors.white
+                                : Colors.black,
+                            isLoading: _isLoading,
+                            onPressed: _onContinue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStepIndicator() {
+    return Row(
+      children: [
+        Expanded(
+          child: _StepPill(
+            stepNumber: '01',
+            label: 'ACESSO',
+            active: _currentStep == 0,
+            completed: _currentStep > 0,
           ),
         ),
-        centerTitle: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: Stepper(
-        type: StepperType.horizontal,
-        currentStep: _currentStep,
-        onStepContinue: _onStepContinue,
-        onStepCancel: _onStepCancel,
-        controlsBuilder: (context, details) {
-          return Padding(
-            padding: const EdgeInsets.only(top: 24.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                if (_currentStep > 0)
-                  ElevatedButton.icon(
-                    onPressed: details.onStepCancel,
-                    icon: const FaIcon(FontAwesomeIcons.arrowLeft),
-                    label: const Text('Voltar'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: cardColor,
-                      foregroundColor: textColor,
-                    ),
-                  ),
-                const Spacer(),
-                ElevatedButton.icon(
-                  onPressed: _isLoading ? null : details.onStepContinue,
-                  icon: _isLoading
-                      ? SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: darkBackground,
-                          ),
-                        )
-                      : FaIcon(
-                          _currentStep == 0
-                              ? FontAwesomeIcons.arrowRight
-                              : FontAwesomeIcons.check,
-                        ),
-                  label: Text(_currentStep == 0 ? 'Avançar' : 'Concluir'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: primaryAmber,
-                    foregroundColor: darkBackground,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-        steps: [_buildStep1(), _buildStep2()],
+        const SizedBox(width: 10),
+        Expanded(
+          child: _StepPill(
+            stepNumber: '02',
+            label: 'IDENTIDADE',
+            active: _currentStep == 1,
+            completed: false,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStep1Form() {
+    return Form(
+      key: _formKeyStep1,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const StudioSectionTitle(
+            title: 'Credenciais de Acesso',
+            icon: FontAwesomeIcons.key,
+          ),
+          const SizedBox(height: 16),
+          StudioTextField(
+            controller: _emailController,
+            label: 'E-mail',
+            hint: 'seu@email.com',
+            icon: FontAwesomeIcons.envelope,
+            keyboardType: TextInputType.emailAddress,
+            validator: (v) {
+              if (v == null || v.trim().isEmpty) return 'Campo obrigatório';
+              if (!v.contains('@')) return 'E-mail inválido';
+              return null;
+            },
+          ),
+          const SizedBox(height: 14),
+          StudioTextField(
+            controller: _passwordController,
+            label: 'Senha',
+            hint: 'Mínimo de 6 caracteres',
+            icon: FontAwesomeIcons.lock,
+            iconColor: AppColors.amareloVale,
+            obscureText: true,
+            validator: (v) =>
+                (v == null || v.length < 6) ? 'Mínimo de 6 caracteres' : null,
+          ),
+          const SizedBox(height: 14),
+          StudioTextField(
+            controller: _confirmPasswordController,
+            label: 'Confirmar Senha',
+            hint: 'Repita sua senha',
+            icon: FontAwesomeIcons.shieldHalved,
+            iconColor: AppColors.amareloVale,
+            obscureText: true,
+            validator: (v) => v != _passwordController.text
+                ? 'As senhas não coincidem'
+                : null,
+          ),
+        ],
       ),
     );
   }
 
-  Step _buildStep1() {
-    return Step(
-      title: const Text('Conta'),
-      isActive: _currentStep >= 0,
-      state: _currentStep > 0 ? StepState.complete : StepState.indexed,
-      content: Form(
-        key: _formKeyStep1,
-        child: Column(
-          children: [
-            _buildTextFormField(
-              controller: _emailController,
-              hintText: 'E-mail',
-              icon: FontAwesomeIcons.envelope,
-              validator: (v) => v!.isEmpty ? 'Campo obrigatório' : null,
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _passwordController,
-              hintText: 'Senha',
-              icon: FontAwesomeIcons.lock,
-              obscureText: true,
-              validator: (v) => v!.length < 6 ? 'Mínimo de 6 caracteres' : null,
-            ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _confirmPasswordController,
-              hintText: 'Confirmar Senha',
-              icon: FontAwesomeIcons.lock,
-              obscureText: true,
-              validator: (v) => v != _passwordController.text
-                  ? 'As senhas não coincidem'
-                  : null,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Step _buildStep2() {
-    return Step(
-      title: const Text('Informações Pessoais'),
-      isActive: _currentStep >= 1,
-      content: Form(
-        key: _formKeyStep2,
-        child: Column(
-          children: [
-            _buildTextFormField(
-              controller: _fullNameController,
-              hintText: 'Nome Completo',
-              icon: FontAwesomeIcons.user,
-              validator: (v) => v!.isEmpty ? 'Campo obrigatório' : null,
-              textCapitalization: TextCapitalization.words,
-            ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _cpfController,
-              hintText: 'CPF',
-              icon: FontAwesomeIcons.idBadge,
-              validator: _validateCpf, // Validador customizado
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                _CpfInputFormatter(),
-              ],
-            ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _birthDateController,
-              hintText: 'Data de Nascimento',
-              icon: FontAwesomeIcons.calendarDay,
-              validator: (v) => v!.isEmpty ? 'Campo obrigatório' : null,
-              keyboardType: TextInputType.datetime,
-            ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _phoneController,
-              hintText: 'Telefone',
-              icon: FontAwesomeIcons.phone,
-              validator: (v) => v!.isEmpty ? 'Campo obrigatório' : null,
-              keyboardType: TextInputType.phone,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                _PhoneInputFormatter(),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTextFormField({
-    required TextEditingController controller,
-    required String hintText,
-    required dynamic icon,
-    bool obscureText = false,
-    String? Function(String?)? validator,
-    TextInputType? keyboardType,
-    List<TextInputFormatter>? inputFormatters,
-    TextCapitalization textCapitalization = TextCapitalization.none,
-  }) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      validator: validator,
-      keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
-      textCapitalization: textCapitalization,
-      style: const TextStyle(color: textColor),
-      decoration: InputDecoration(
-        prefixIcon: FaIcon(icon, color: textColor.withValues(alpha: 0.7)),
-        hintText: hintText,
-        hintStyle: TextStyle(color: textColor.withValues(alpha: 0.7)),
-        filled: true,
-        fillColor: cardColor,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide.none,
-        ),
-        errorStyle: const TextStyle(color: primaryAmber),
+  Widget _buildStep2Form() {
+    return Form(
+      key: _formKeyStep2,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const StudioSectionTitle(
+            title: 'Dados do Criador',
+            icon: FontAwesomeIcons.idCard,
+          ),
+          const SizedBox(height: 16),
+          StudioTextField(
+            controller: _fullNameController,
+            label: 'Nome Completo / Marca',
+            hint: 'Como aparecerá nos eventos',
+            icon: FontAwesomeIcons.user,
+            textCapitalization: TextCapitalization.words,
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+          ),
+          const SizedBox(height: 14),
+          StudioTextField(
+            controller: _cpfController,
+            label: 'CPF',
+            hint: '000.000.000-00',
+            icon: FontAwesomeIcons.addressCard,
+            useOrbitron: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(11),
+            ],
+            validator: _validateCpf,
+          ),
+          const SizedBox(height: 14),
+          StudioTextField(
+            controller: _birthDateController,
+            label: 'Data de Nascimento',
+            hint: 'DD/MM/AAAA',
+            icon: FontAwesomeIcons.cakeCandles,
+            useOrbitron: true,
+            keyboardType: TextInputType.datetime,
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+          ),
+          const SizedBox(height: 14),
+          StudioTextField(
+            controller: _phoneController,
+            label: 'WhatsApp / Telefone',
+            hint: '(00) 00000-0000',
+            icon: FontAwesomeIcons.phone,
+            useOrbitron: true,
+            keyboardType: TextInputType.phone,
+            validator: (v) =>
+                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+          ),
+        ],
       ),
     );
   }
 }
 
-// --- CLASSES AUXILIARES DE FORMATAÇÃO ---
+class _StepPill extends StatelessWidget {
+  final String stepNumber;
+  final String label;
+  final bool active;
+  final bool completed;
 
-class _CpfInputFormatter extends TextInputFormatter {
+  const _StepPill({
+    required this.stepNumber,
+    required this.label,
+    required this.active,
+    required this.completed,
+  });
+
   @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
+  Widget build(BuildContext context) {
+    final color = active
+        ? AppColors.amareloVale
+        : (completed ? AppColors.verdeVale : EnigmaStudioTokens.mutedText);
 
-    if (text.length > 11) return oldValue; // Limita a 11 dígitos
-
-    var newText = '';
-    for (var i = 0; i < text.length; i++) {
-      if (i == 3 || i == 6) {
-        newText += '.';
-      } else if (i == 9) {
-        newText += '-';
-      }
-      newText += text[i];
-    }
-
-    return TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
-    );
-  }
-}
-
-class _PhoneInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-
-    if (text.length > 11) return oldValue; // Limita a 11 dígitos
-
-    var newText = '';
-
-    // (00) 00000-0000
-    for (var i = 0; i < text.length; i++) {
-      if (i == 0) newText += '(';
-
-      newText += text[i];
-
-      if (i == 1) newText += ') ';
-      if (i == 6) newText += '-';
-    }
-
-    return TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: EnigmaStudioTokens.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: active || completed
+              ? color.withValues(alpha: 0.6)
+              : EnigmaStudioTokens.border,
+          width: 1.2,
+        ),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            stepNumber,
+            style: GoogleFonts.orbitron(
+              color: color,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            label,
+            style: GoogleFonts.cinzel(
+              color: active || completed ? Colors.white : color,
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -6,7 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/core/widgets/oenigma_admin_logo.dart';
 import 'package:oenigma/painel_admin_web/features/admin/screens/admin_dashboard_screen.dart';
-import 'package:oenigma/painel_admin_web/features/admin/screens/admin_events_screen.dart';
+import 'package:oenigma/painel_admin_web/features/admin/screens/admin_moderation_screen.dart';
+import 'package:oenigma/painel_admin_web/features/admin/screens/admin_tenancy_screen.dart';
 import 'package:oenigma/painel_admin_web/features/admin/screens/admin_banners_screen.dart';
 import 'package:oenigma/painel_admin_web/features/admin/screens/admin_gateways_screen.dart';
 import 'package:oenigma/painel_admin_web/features/admin/screens/admin_finance_screen.dart';
@@ -27,13 +28,14 @@ class _MainAdminScreenState extends State<MainAdminScreen> {
   late final List<Widget> _screens;
 
   final List<String> _titles = [
-    'Dashboard',
-    'Eventos',
+    'Dashboard de Governança',
+    'Moderação de Eventos',
     'Banners',
     'Gateways de Pagamento',
     'Saques & Depósitos',
     'Caçadores & Usuários',
     'Segurança & Anti-Fraude',
+    'Tenants & Criadores',
   ];
 
   @override
@@ -49,12 +51,13 @@ class _MainAdminScreenState extends State<MainAdminScreen> {
           }
         },
       ),
-      const AdminEventsScreen(),
+      const AdminModerationScreen(),
       const AdminBannersScreen(),
       const AdminGatewaysScreen(),
       const AdminFinanceScreen(),
       const AdminUsersScreen(),
       const AdminSecurityScreen(),
+      const AdminTenancyScreen(),
     ];
   }
 
@@ -97,7 +100,9 @@ class _MainAdminScreenState extends State<MainAdminScreen> {
           const SizedBox(height: 14),
           _buildMenuItem(0, FontAwesomeIcons.chartPie, 'Dashboard'),
           const SizedBox(height: 3),
-          _buildMenuItem(1, FontAwesomeIcons.calendarCheck, 'Eventos'),
+          _buildMenuItem(1, FontAwesomeIcons.scaleBalanced, 'Moderação'),
+          const SizedBox(height: 3),
+          _buildMenuItem(7, FontAwesomeIcons.buildingUser, 'Tenants'),
           const SizedBox(height: 3),
           _buildMenuItem(2, FontAwesomeIcons.image, 'Banners'),
           const SizedBox(height: 3),

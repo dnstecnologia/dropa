@@ -293,29 +293,112 @@ class _EventProgressScreenState extends ConsumerState<EventProgressScreen> {
   }
 
   Widget _buildPhasesList() {
-    return ListView.separated(
+    return ListView.builder(
       itemCount: _phases.length,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
         final phase = _phases[index];
         final bool isCompleted = phase.order < _currentPhase;
         final bool isLocked = phase.order > _currentPhase;
         final bool isActive = !isLocked && !isCompleted;
+        final bool isFirst = index == 0;
+        final bool isLast = index == _phases.length - 1;
 
-        return PhaseCard(
-          event: widget.event,
-          phase: phase,
-          isLocked: isLocked,
-          isCompleted: isCompleted,
-          isActive: isActive,
-          currentEnigma: isActive ? _currentEnigma : 1,
-          onPhaseCompleted: () {
-            setState(() {
-              _dataFuture = _loadEventData();
-            });
-          },
+        final Color nodeColor = (isCompleted || isActive)
+            ? AppColors.verdeVale
+            : Colors.white12;
+
+        return IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Trilho lateral de timeline (Concluído -> Atual -> Bloqueado)
+              SizedBox(
+                width: 28,
+                child: Column(
+                  children: [
+                    Container(
+                      width: 2,
+                      height: 18,
+                      color: isFirst
+                          ? Colors.transparent
+                          : ((isCompleted || isActive)
+                                ? AppColors.verdeVale.withValues(alpha: 0.6)
+                                : Colors.white12),
+                    ),
+                    Container(
+                      width: 22,
+                      height: 22,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isCompleted
+                            ? AppColors.verdeVale
+                            : (isActive
+                                  ? const Color(0xFF131D24)
+                                  : const Color(0xFF0B1115)),
+                        border: Border.all(
+                          color: nodeColor,
+                          width: isActive ? 2.0 : 1.2,
+                        ),
+                      ),
+                      child: Center(
+                        child: isCompleted
+                            ? const FaIcon(
+                                FontAwesomeIcons.check,
+                                size: 10,
+                                color: Colors.white,
+                              )
+                            : (isLocked
+                                  ? const FaIcon(
+                                      FontAwesomeIcons.lock,
+                                      size: 9,
+                                      color: Colors.white38,
+                                    )
+                                  : Text(
+                                      '${phase.order}',
+                                      style: GoogleFonts.orbitron(
+                                        color: AppColors.verdeVale,
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    )),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        width: 2,
+                        color: isLast
+                            ? Colors.transparent
+                            : (isCompleted
+                                  ? AppColors.verdeVale.withValues(alpha: 0.6)
+                                  : Colors.white12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: isLast ? 0 : 12),
+                  child: PhaseCard(
+                    event: widget.event,
+                    phase: phase,
+                    isLocked: isLocked,
+                    isCompleted: isCompleted,
+                    isActive: isActive,
+                    currentEnigma: isActive ? _currentEnigma : 1,
+                    onPhaseCompleted: () {
+                      setState(() {
+                        _dataFuture = _loadEventData();
+                      });
+                    },
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );

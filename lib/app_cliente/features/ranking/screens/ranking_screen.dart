@@ -397,6 +397,15 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                   ],
                 ),
 
+                if (!isGuest && currentUserPlayer != null)
+                  SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _PinnedUserPositionDelegate(
+                      player: currentUserPlayer,
+                      onTap: _scrollToUser,
+                    ),
+                  ),
+
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
@@ -830,5 +839,95 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
         ),
       ),
     );
+  }
+}
+
+class _PinnedUserPositionDelegate extends SliverPersistentHeaderDelegate {
+  final RankingPlayerModel player;
+  final VoidCallback onTap;
+
+  _PinnedUserPositionDelegate({
+    required this.player,
+    required this.onTap,
+  });
+
+  @override
+  double get minExtent => 52;
+
+  @override
+  double get maxExtent => 52;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    return Container(
+      height: 52,
+      color: const Color(0xFF0B1115).withValues(alpha: 0.96),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          decoration: BoxDecoration(
+            color: const Color(0xFF131D24),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: AppColors.verdeVale.withValues(alpha: 0.55),
+              width: 1.1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Text(
+                '#${player.position}',
+                style: GoogleFonts.orbitron(
+                  color: AppColors.amareloVale,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Sua posição • ${player.phasesCompleted}/${player.totalPhases} fases',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.verdeVale.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  'LOCALIZAR',
+                  style: GoogleFonts.cinzel(
+                    color: AppColors.verdeVale,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _PinnedUserPositionDelegate oldDelegate) {
+    return oldDelegate.player.position != player.position ||
+        oldDelegate.player.phasesCompleted != player.phasesCompleted;
   }
 }

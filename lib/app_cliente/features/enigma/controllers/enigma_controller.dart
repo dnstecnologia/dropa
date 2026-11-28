@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -38,18 +39,25 @@ class EnigmaController extends ChangeNotifier {
   double? _distance;
   bool _hasGpsPermission = true;
   String? _gpsStatusMessage;
+  double? _gpsAccuracy;
+  bool _isOfflineMode = false;
+  int _wrongAttempts = 0;
   bool _isBlocked = false;
   Timer? _statusPollTimer;
 
   // Ferramentas e Dicas (Padrão: 15 minutos = 900s de uso ativo)
-  bool _hasCompass = false;
+  bool _hasAr = false;
   bool _hasMap = false;
   bool _hasRadar = false;
+  bool? _arEnabledFromServer;
+  bool? _radarEnabledFromServer;
+  bool? _mapEnabledFromServer;
   int _selectedTacticalTab = 0;
   Map<String, double>? _destinationLocation;
-  int _compassDuration = 900;
-  double _compassPrice = 15.0;
-  int _compassRemainingSeconds = 900;
+  double _arPrice = 15.0;
+  double _radarPrice = 2.99;
+  double _mapPrice = 4.99;
+  int _arRemainingSeconds = 900;
   int _radarRemainingSeconds = 900;
   int _mapRemainingSeconds = 900;
 
@@ -79,29 +87,37 @@ class EnigmaController extends ChangeNotifier {
   double? get distance => _distance;
   bool get hasGpsPermission => _hasGpsPermission;
   String? get gpsStatusMessage => _gpsStatusMessage;
+  double? get gpsAccuracy => _gpsAccuracy;
+  bool get isOfflineMode => _isOfflineMode;
+  int get wrongAttempts => _wrongAttempts;
   bool get isBlocked => _isBlocked;
-  bool get hasCompass => _hasCompass;
+  bool get hasAr => _hasAr;
   bool get hasMap => _hasMap;
   bool get hasRadar => _hasRadar;
+  bool get arEnabled => _arEnabledFromServer ?? _currentEnigma.hasAr;
+  bool get radarEnabled => _radarEnabledFromServer ?? _currentEnigma.hasRadar;
+  bool get mapEnabled => _mapEnabledFromServer ?? _currentEnigma.hasMap;
+  bool get hasAnyCreatorEnabledTool => arEnabled || radarEnabled || mapEnabled;
   int get selectedTacticalTab => _selectedTacticalTab;
   Map<String, double>? get destinationLocation => _destinationLocation;
-  int get compassDuration => _compassDuration;
-  double get compassPrice => _compassPrice;
-  int get compassRemainingSeconds => _compassRemainingSeconds;
+  double get arPrice => _arPrice;
+  double get radarPrice => _radarPrice;
+  double get mapPrice => _mapPrice;
+  int get arRemainingSeconds => _arRemainingSeconds;
   int get radarRemainingSeconds => _radarRemainingSeconds;
   int get mapRemainingSeconds => _mapRemainingSeconds;
   String? get activeTool => _activeTool;
 
   List<String> get toolsPurchased {
     final list = <String>[];
-    if (_hasCompass && _compassRemainingSeconds > 0) list.add('compass');
+    if (_hasAr && _arRemainingSeconds > 0) list.add('ar');
     if (_hasRadar && _radarRemainingSeconds > 0) list.add('radar');
     if (_hasMap && _mapRemainingSeconds > 0) list.add('map');
     return list;
   }
 
   Map<String, int> get toolTimes => {
-    'compass': _compassRemainingSeconds,
+    'ar': _arRemainingSeconds,
     'radar': _radarRemainingSeconds,
     'map': _mapRemainingSeconds,
   };
@@ -154,8 +170,8 @@ class EnigmaController extends ChangeNotifier {
     }
     switch (index) {
       case 1:
-        if (_hasCompass && _compassRemainingSeconds > 0) {
-          setActiveTool('compass');
+        if (_hasAr && _arRemainingSeconds > 0) {
+          setActiveTool('ar');
         } else {
           setActiveTool(null);
         }
@@ -231,8 +247,9 @@ class EnigmaController extends ChangeNotifier {
 
   int getToolRemainingSeconds(String toolType) {
     switch (toolType) {
+      case 'ar':
       case 'compass':
-        return _compassRemainingSeconds;
+        return _arRemainingSeconds;
       case 'radar':
         return _radarRemainingSeconds;
       case 'map':
@@ -244,8 +261,9 @@ class EnigmaController extends ChangeNotifier {
 
   void _setToolRemainingSeconds(String toolType, int seconds) {
     switch (toolType) {
+      case 'ar':
       case 'compass':
-        _compassRemainingSeconds = seconds;
+        _arRemainingSeconds = seconds;
         break;
       case 'radar':
         _radarRemainingSeconds = seconds;
@@ -285,9 +303,9 @@ class EnigmaController extends ChangeNotifier {
     } catch (_) {}
   }
 
-  void updateCompassRemainingSeconds(int seconds) {
-    _compassRemainingSeconds = seconds;
-    _saveLocalToolRemaining('compass', seconds);
+  void updateArRemainingSeconds(int seconds) {
+    _arRemainingSeconds = seconds;
+    _saveLocalToolRemaining('ar', seconds);
     notifyListeners();
   }
 
@@ -313,9 +331,9 @@ class EnigmaController extends ChangeNotifier {
 
   void onToolTimeUp(String toolType, {BuildContext? context}) {
     switch (toolType) {
-      case 'compass':
-        _hasCompass = false;
-        _compassRemainingSeconds = 0;
+      case 'ar':
+        _hasAr = false;
+        _arRemainingSeconds = 0;
         break;
       case 'radar':
         _hasRadar = false;
@@ -333,17 +351,18 @@ class EnigmaController extends ChangeNotifier {
     notifyListeners();
 
     if (context != null && context.mounted) {
+      final label = toolType == 'ar' ? 'Visão AR' : toolType;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Os 15 minutos de uso de $toolType se esgotaram!'),
+          content: Text('Os 15 minutos de uso de $label se esgotaram!'),
           backgroundColor: AppColors.amareloVale,
         ),
       );
     }
   }
 
-  void onCompassTimeUp(BuildContext context) {
-    onToolTimeUp('compass', context: context);
+  void onArTimeUp(BuildContext context) {
+    onToolTimeUp('ar', context: context);
   }
 
   /// Inicializa o estado do enigma carregando GPS, dicas e status remoto
@@ -358,11 +377,11 @@ class EnigmaController extends ChangeNotifier {
     _isNear = false;
     _isBlocked = false;
     _isLoading = true;
-    _hasCompass = false;
+    _hasAr = false;
     _hasMap = false;
     _hasRadar = false;
     _destinationLocation = null;
-    _compassRemainingSeconds = 900;
+    _arRemainingSeconds = 900;
     _radarRemainingSeconds = 900;
     _mapRemainingSeconds = 900;
     _isLoadingHints = true;
@@ -396,18 +415,22 @@ class EnigmaController extends ChangeNotifier {
         final statusData = Map<String, dynamic>.from(jsonDecode(cached));
         _hintsPurchased = List<String>.from(statusData['hintsPurchased'] ?? []);
         _isBlocked = statusData['isBlocked'] ?? false;
-        _hasCompass = statusData['hasCompass'] ?? _currentEnigma.hasCompass;
-        _hasMap = statusData['hasMap'] ?? _currentEnigma.hasMap;
-        _hasRadar = statusData['hasRadar'] ?? _currentEnigma.hasRadar;
-        _compassDuration = 900;
-        _compassPrice = (statusData['compassPrice'] as num?)?.toDouble() ?? _currentEnigma.compassPrice;
-        if (_compassPrice == 0.0) _compassPrice = 15.0;
+        _hasAr = (statusData['hasAr'] ?? statusData['hasCompass']) == true;
+        _hasMap = statusData['hasMap'] == true;
+        _hasRadar = statusData['hasRadar'] == true;
+        _arEnabledFromServer = statusData['arEnabled'] as bool?;
+        _radarEnabledFromServer = statusData['radarEnabled'] as bool?;
+        _mapEnabledFromServer = statusData['mapEnabled'] as bool?;
+        _arPrice = ((statusData['arPrice'] ?? statusData['compassPrice']) as num?)?.toDouble() ?? _currentEnigma.arPrice;
+        if (_arPrice == 0.0) _arPrice = 15.0;
+        _radarPrice = (statusData['radarPrice'] as num?)?.toDouble() ?? _currentEnigma.radarPrice;
+        _mapPrice = (statusData['mapPrice'] as num?)?.toDouble() ?? _currentEnigma.mapPrice;
 
-        final localCompass = await _loadLocalToolRemaining('compass');
+        final localAr = await _loadLocalToolRemaining('ar');
         final localRadar = await _loadLocalToolRemaining('radar');
         final localMap = await _loadLocalToolRemaining('map');
 
-        _compassRemainingSeconds = localCompass ?? (statusData['compassRemainingSeconds'] as num?)?.toInt() ?? 900;
+        _arRemainingSeconds = localAr ?? ((statusData['arRemainingSeconds'] ?? statusData['compassRemainingSeconds']) as num?)?.toInt() ?? 900;
         _radarRemainingSeconds = localRadar ?? (statusData['radarRemainingSeconds'] as num?)?.toInt() ?? 900;
         _mapRemainingSeconds = localMap ?? (statusData['mapRemainingSeconds'] as num?)?.toInt() ?? 900;
 
@@ -428,10 +451,42 @@ class EnigmaController extends ChangeNotifier {
                 : _currentEnigma.enableFakeTargets,
           );
         }
+        _wrongAttempts = (statusData['wrongAttempts'] as num?)?.toInt() ?? 0;
+        await _loadCachedHints(prefs);
         notifyListeners();
 
         if (_isBlocked && statusData['cooldownUntil'] != null && context.mounted) {
           handleCooldown(statusData['cooldownUntil'], context);
+        }
+      } else {
+        await _loadCachedHints(prefs);
+        notifyListeners();
+      }
+    } catch (_) {}
+  }
+
+  List<ParseObject> _parseHintsList(List<dynamic> list) {
+    return list.map((item) {
+      final map = Map<String, dynamic>.from(item as Map);
+      return ParseObject('Hint')
+        ..objectId = map['id'] ?? map['objectId']
+        ..set('order', map['order'] ?? 1)
+        ..set('title', map['title'])
+        ..set('price', map['price'])
+        ..set('type', map['type'])
+        ..set('description', map['description'])
+        ..set('data', map['data']);
+    }).toList();
+  }
+
+  Future<void> _loadCachedHints([SharedPreferences? existingPrefs]) async {
+    try {
+      final prefs = existingPrefs ?? await SharedPreferences.getInstance();
+      final cachedHints = prefs.getString('enigma_hints_cache_${_currentEnigma.id}');
+      if (cachedHints != null) {
+        final decoded = jsonDecode(cachedHints);
+        if (decoded is List) {
+          _hintsList = _parseHintsList(decoded);
         }
       }
     } catch (_) {}
@@ -447,18 +502,19 @@ class EnigmaController extends ChangeNotifier {
 
       if (response.success && response.result is List) {
         final list = response.result as List;
-        _hintsList = list.map((item) {
-          final map = Map<String, dynamic>.from(item as Map);
-          return ParseObject('Hint')
-            ..objectId = map['id'] ?? map['objectId']
-            ..set('price', map['price'])
-            ..set('type', map['type'])
-            ..set('description', map['description'])
-            ..set('data', map['data']);
-        }).toList();
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(
+            'enigma_hints_cache_${_currentEnigma.id}',
+            jsonEncode(list),
+          );
+        } catch (_) {}
+        _hintsList = _parseHintsList(list);
       }
     } catch (e) {
       debugPrint("Erro ao carregar dicas: $e");
+      _isOfflineMode = true;
+      await _loadCachedHints();
     } finally {
       _isLoadingHints = false;
       notifyListeners();
@@ -486,26 +542,31 @@ class EnigmaController extends ChangeNotifier {
         final statusData = Map<String, dynamic>.from(result.result);
         _hintsPurchased = List<String>.from(statusData['hintsPurchased'] ?? []);
         _isBlocked = statusData['isBlocked'] ?? false;
-        _hasCompass = statusData['hasCompass'] ?? _currentEnigma.hasCompass;
-        _hasMap = statusData['hasMap'] ?? _currentEnigma.hasMap;
-        _hasRadar = statusData['hasRadar'] ?? _currentEnigma.hasRadar;
-        _compassDuration = 900;
-        _compassPrice = (statusData['compassPrice'] as num?)?.toDouble() ?? _currentEnigma.compassPrice;
-        if (_compassPrice == 0.0) _compassPrice = 15.0;
+        _hasAr = (statusData['hasAr'] ?? statusData['hasCompass']) == true;
+        _hasMap = statusData['hasMap'] == true;
+        _hasRadar = statusData['hasRadar'] == true;
+        _arEnabledFromServer = statusData['arEnabled'] as bool?;
+        _radarEnabledFromServer = statusData['radarEnabled'] as bool?;
+        _mapEnabledFromServer = statusData['mapEnabled'] as bool?;
+        _arPrice = ((statusData['arPrice'] ?? statusData['compassPrice']) as num?)?.toDouble() ?? _currentEnigma.arPrice;
+        if (_arPrice == 0.0) _arPrice = 15.0;
+        _radarPrice = (statusData['radarPrice'] as num?)?.toDouble() ?? _currentEnigma.radarPrice;
+        _mapPrice = (statusData['mapPrice'] as num?)?.toDouble() ?? _currentEnigma.mapPrice;
 
-        final remoteCompass = (statusData['compassRemainingSeconds'] as num?)?.toInt() ??
+        final remoteAr = ((statusData['arRemainingSeconds'] ?? statusData['compassRemainingSeconds']) as num?)?.toInt() ??
+            (statusData['toolTimes']?['ar'] as num?)?.toInt() ??
             (statusData['toolTimes']?['compass'] as num?)?.toInt() ?? 900;
         final remoteRadar = (statusData['radarRemainingSeconds'] as num?)?.toInt() ??
             (statusData['toolTimes']?['radar'] as num?)?.toInt() ?? 900;
         final remoteMap = (statusData['mapRemainingSeconds'] as num?)?.toInt() ??
             (statusData['toolTimes']?['map'] as num?)?.toInt() ?? 900;
 
-        final localCompass = await _loadLocalToolRemaining('compass');
+        final localAr = await _loadLocalToolRemaining('ar');
         final localRadar = await _loadLocalToolRemaining('radar');
         final localMap = await _loadLocalToolRemaining('map');
 
         // Pega o menor valor para segurança anti-burla (Zero Trust)
-        _compassRemainingSeconds = (localCompass != null && localCompass < remoteCompass) ? localCompass : remoteCompass;
+        _arRemainingSeconds = (localAr != null && localAr < remoteAr) ? localAr : remoteAr;
         _radarRemainingSeconds = (localRadar != null && localRadar < remoteRadar) ? localRadar : remoteRadar;
         _mapRemainingSeconds = (localMap != null && localMap < remoteMap) ? localMap : remoteMap;
 
@@ -526,6 +587,8 @@ class EnigmaController extends ChangeNotifier {
                 : _currentEnigma.enableFakeTargets,
           );
         }
+        _isOfflineMode = false;
+        _wrongAttempts = (statusData['wrongAttempts'] as num?)?.toInt() ?? 0;
         notifyListeners();
 
         if (_isBlocked && statusData['cooldownUntil'] != null && context.mounted) {
@@ -534,6 +597,8 @@ class EnigmaController extends ChangeNotifier {
       }
     } catch (e) {
       debugPrint("Erro ao buscar status: $e");
+      _isOfflineMode = true;
+      notifyListeners();
     }
   }
 
@@ -608,11 +673,37 @@ class EnigmaController extends ChangeNotifier {
     );
 
     _distance = distanceInMeters;
+    _gpsAccuracy = currentLocation.accuracy;
     _isNear = distanceInMeters <= 100;
     _hasGpsPermission = true;
     _gpsStatusMessage = null;
     HapticProximityService().updateDistance(distanceInMeters);
     notifyListeners();
+  }
+
+  /// Pausa o monitoramento contínuo de GPS e háptico quando o app vai para segundo plano.
+  void pauseGps() {
+    _locationSubscription?.cancel();
+    _locationSubscription = null;
+    HapticProximityService().stop();
+  }
+
+  /// Retoma o monitoramento de GPS ao voltar ao primeiro plano.
+  Future<void> resumeGps(BuildContext context) async {
+    if (_locationSubscription == null && context.mounted) {
+      await initializeGpsListener(context);
+    }
+  }
+
+  /// Força recalibração do satélite GPS e atualização imediata da distância.
+  Future<void> recalibrateGps(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    SoundService.playClick();
+    _gpsStatusMessage = 'Recalibrando sinal de satélite...';
+    notifyListeners();
+    _locationSubscription?.cancel();
+    _locationSubscription = null;
+    await initializeGpsListener(context);
   }
 
   /// Inicializa o listener de GPS para cálculo de distância e anti-fraude
@@ -737,7 +828,7 @@ class EnigmaController extends ChangeNotifier {
     try {
       final result = await _enigmaRepository.callEnigmaFunction(
         'purchaseTool',
-        {'eventId': event.id, 'toolType': toolType},
+        {'eventId': event.id, 'enigmaId': _currentEnigma.id, 'toolType': toolType},
       );
 
       final data = Map<String, dynamic>.from(result.result);
@@ -745,9 +836,9 @@ class EnigmaController extends ChangeNotifier {
       if (data['success'] ?? false) {
         _setToolRemainingSeconds(toolType, 900);
         switch (toolType) {
-          case 'compass':
-            _hasCompass = true;
-            _compassRemainingSeconds = 900;
+          case 'ar':
+            _hasAr = true;
+            _arRemainingSeconds = 900;
             setSelectedTacticalTab(1);
             break;
           case 'radar':
@@ -771,7 +862,14 @@ class EnigmaController extends ChangeNotifier {
     } on ParseError catch (e) {
       if (e.message.contains('saldo') == true ||
           e.message.contains('Saldo insuficiente') == true) {
-        if (context.mounted) EnigmaDialogs.showInsufficientFunds(context);
+        if (context.mounted) {
+          EnigmaDialogs.showInsufficientFunds(
+            context,
+            onPaymentSuccess: () {
+              if (context.mounted) fetchInitialStatus(context);
+            },
+          );
+        }
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),
@@ -976,11 +1074,21 @@ class EnigmaController extends ChangeNotifier {
         final message = data['message'] ?? 'Ação falhou.';
         if (action == 'validateCode') onShake();
 
+        if (data['attemptsUsed'] is num) {
+          _wrongAttempts = (data['attemptsUsed'] as num).toInt();
+        }
+
         if (data['cooldownUntil'] != null && context.mounted) {
+          _wrongAttempts = 0;
           handleCooldown(data['cooldownUntil'], context);
         } else if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(message), backgroundColor: AppColors.danger),
+            SnackBar(
+              content: Text(message),
+              backgroundColor: data['attemptsRemaining'] != null
+                  ? const Color(0xFF925D16)
+                  : AppColors.danger,
+            ),
           );
         }
       }
@@ -988,7 +1096,14 @@ class EnigmaController extends ChangeNotifier {
       if (action == 'validateCode') SoundService.playError();
       if (e.message.contains('saldo') == true ||
           e.message.contains('Saldo insuficiente') == true) {
-        if (context.mounted) EnigmaDialogs.showInsufficientFunds(context);
+        if (context.mounted) {
+          EnigmaDialogs.showInsufficientFunds(
+            context,
+            onPaymentSuccess: () {
+              if (context.mounted) fetchInitialStatus(context);
+            },
+          );
+        }
       } else if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.message), backgroundColor: AppColors.danger),

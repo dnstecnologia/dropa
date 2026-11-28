@@ -4,13 +4,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/services/decoy_location_service.dart';
-import 'package:oenigma/app_cliente/features/enigma/widgets/compass_widget.dart';
+import 'package:oenigma/app_cliente/features/enigma/widgets/ar_lens_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_audio_dialog.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/map_radius_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/radar_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/relic_corner_painter.dart';
 import 'package:oenigma/app_cliente/features/wallet/screens/wallet_screen.dart';
+import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_credit_options_sheet.dart';
 import 'package:oenigma/core/models/event_model.dart';
+import 'package:oenigma/core/models/user_wallet_model.dart';
 import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/core/widgets/hunter_share_card.dart';
@@ -80,8 +82,11 @@ class EnigmaDialogs {
     );
   }
 
-  /// Diálogo de saldo insuficiente com atalho para a carteira
-  static void showInsufficientFunds(BuildContext context) {
+  /// Diálogo de saldo insuficiente com recarga Pix Express in-loco sem sair da expedição.
+  static void showInsufficientFunds(
+    BuildContext context, {
+    VoidCallback? onPaymentSuccess,
+  }) {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -97,46 +102,118 @@ class EnigmaDialogs {
           children: [
             const FaIcon(FontAwesomeIcons.wallet, color: AppColors.amareloVale, size: 20),
             const SizedBox(width: 10),
-            Text(
-              'Moedas Insuficientes',
-              style: GoogleFonts.cinzel(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+            Expanded(
+              child: Text(
+                'Moedas Insuficientes',
+                style: GoogleFonts.cinzel(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
           ],
         ),
-        content: Text(
-          'Você não possui saldo suficiente para desbloquear este segredo. Deseja adicionar moedas à sua carteira?',
-          style: GoogleFonts.poppins(color: AppColors.cinzaMedio, fontSize: 13, height: 1.4),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Recarregue via Pix Express agora mesmo sem perder sua posição ou pista atual.',
+              style: GoogleFonts.poppins(
+                color: AppColors.cinzaMedio,
+                fontSize: 13,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextButton.icon(
+              onPressed: () {
+                Navigator.of(dialogContext).pop();
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (context) => const WalletScreen()),
+                );
+              },
+              icon: const FaIcon(
+                FontAwesomeIcons.arrowUpRightFromSquare,
+                size: 11,
+                color: AppColors.cinzaMedio,
+              ),
+              label: Text(
+                'Ir para Carteira Completa',
+                style: GoogleFonts.inter(
+                  color: AppColors.cinzaMedio,
+                  fontSize: 12,
+                ),
+              ),
+              style: TextButton.styleFrom(padding: EdgeInsets.zero),
+            ),
+          ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(
               'AGORA NÃO',
-              style: GoogleFonts.cinzel(color: AppColors.cinzaMedio, fontWeight: FontWeight.bold),
+              style: GoogleFonts.cinzel(
+                color: AppColors.cinzaMedio,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
-          ElevatedButton(
-            onPressed: () {
+          ElevatedButton.icon(
+            onPressed: () async {
               Navigator.of(dialogContext).pop();
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (context) => const WalletScreen()),
+              final user = await ParseUser.currentUser() as ParseUser?;
+              if (!context.mounted) return;
+              if (user == null) {
+                Navigator.of(context).push(
+                  MaterialPageRoute(builder: (context) => const WalletScreen()),
+                );
+                return;
+              }
+              final wallet = UserWalletModel(
+                objectId: user.objectId ?? '',
+                name: user.get<String>('name') ?? user.username ?? 'Explorador',
+                email: user.emailAddress ?? user.get<String>('email') ?? 'jogador@oenigma.com',
+                photoURL: user.get<String>('photoURL'),
+                balance: (user.get<num>('balance') ?? 0).toDouble(),
+              );
+              showModalBottomSheet(
+                context: context,
+                isScrollControlled: true,
+                backgroundColor: Colors.transparent,
+                builder: (sheetCtx) => CreditOptionsSheet(
+                  wallet: wallet,
+                  onPaymentSuccess: () {
+                    onPaymentSuccess?.call();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Crédito Pix confirmado! Pode desbloquear sua pista.'),
+                          backgroundColor: AppColors.verdeVale,
+                        ),
+                      );
+                    }
+                  },
+                ),
               );
             },
+            icon: const FaIcon(FontAwesomeIcons.bolt, size: 13, color: Colors.black),
+            label: Text(
+              'PIX EXPRESS',
+              style: GoogleFonts.cinzel(
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+              ),
+            ),
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.amareloVale,
               foregroundColor: Colors.black,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-            ),
-            child: Text(
-              'RECARREGAR CARTEIRA',
-              style: GoogleFonts.cinzel(fontWeight: FontWeight.w900, letterSpacing: 0.8),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
           ),
         ],
@@ -152,12 +229,12 @@ class EnigmaDialogs {
     String description =
         '1. O perímetro da câmara foi traçado no mapa.\n2. A relíquia está dentro deste raio estimado.\n3. Desloque-se até o local e procure a inscrição física.';
 
-    if (toolType == 'compass') {
+    if (toolType == 'ar' || toolType == 'compass') {
       accentColor = AppColors.amareloVale;
-      title = 'Bússola Dourada Ativada!';
-      icon = FontAwesomeIcons.compass;
+      title = 'Visão AR Ativada!';
+      icon = FontAwesomeIcons.eye;
       description =
-          '1. A agulha dourada aponta para a relíquia sagrada.\n2. O ponto brilhante é o local exato.\n3. Gire o celular para orientar a direção.\n4. O medidor rúnico indicará a distância.';
+          '1. Aponte a câmera ao redor.\n2. O marcador flutuante mostra onde está o alvo.\n3. Quando ficar verde (Na Mira!), siga nessa direção.\n4. Você tem 15 minutos de uso ativo.';
     } else if (toolType == 'radar') {
       accentColor = AppColors.verdeVale;
       title = 'Radar Místico Ativado!';
@@ -621,8 +698,8 @@ class EnigmaDialogs {
     );
   }
 
-  /// Abre a Bússola Dourada expandida em modal com timer
-  static void openCompassExpanded(
+  /// Abre a Visão de Realidade Aumentada expandida em modal com timer
+  static void openArExpanded(
     BuildContext context, {
     required double latitude,
     required double longitude,
@@ -651,11 +728,9 @@ class EnigmaDialogs {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CompassWidget(
+              ArLensWidget(
                 targetLatitude: latitude,
                 targetLongitude: longitude,
-                destinationLongitude: longitude,
-                destinationLatitude: latitude,
                 durationSeconds: durationSeconds,
                 targets: targets,
                 enableToolTimer: enableToolTimer,

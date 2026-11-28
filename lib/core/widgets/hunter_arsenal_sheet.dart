@@ -9,6 +9,7 @@ class ArsenalToolItem {
   final String id;
   final String title;
   final String description;
+  final String whenToUse;
   final double price;
   final FaIconData icon;
   final Color accentColor;
@@ -18,6 +19,7 @@ class ArsenalToolItem {
     required this.id,
     required this.title,
     required this.description,
+    required this.whenToUse,
     required this.price,
     required this.icon,
     required this.accentColor,
@@ -31,6 +33,13 @@ class HunterArsenalSheet extends StatefulWidget {
   final String? enigmaId;
   final List<String> activeTools;
   final Map<String, int> toolTimes;
+  final bool allowAr;
+  final bool allowRadar;
+  final bool allowMap;
+  final bool isBlocked;
+  final double arPrice;
+  final double radarPrice;
+  final double mapPrice;
   final VoidCallback onToolsUpdated;
 
   const HunterArsenalSheet({
@@ -39,6 +48,13 @@ class HunterArsenalSheet extends StatefulWidget {
     this.enigmaId,
     this.activeTools = const [],
     this.toolTimes = const {},
+    this.allowAr = false,
+    this.allowRadar = false,
+    this.allowMap = false,
+    this.isBlocked = false,
+    this.arPrice = 15.0,
+    this.radarPrice = 2.99,
+    this.mapPrice = 4.99,
     required this.onToolsUpdated,
   });
 
@@ -48,6 +64,13 @@ class HunterArsenalSheet extends StatefulWidget {
     String? enigmaId,
     List<String> activeTools = const [],
     Map<String, int> toolTimes = const {},
+    bool allowAr = false,
+    bool allowRadar = false,
+    bool allowMap = false,
+    bool isBlocked = false,
+    double arPrice = 15.0,
+    double radarPrice = 2.99,
+    double mapPrice = 4.99,
     required VoidCallback onToolsUpdated,
   }) async {
     SoundService.playOpen();
@@ -60,6 +83,13 @@ class HunterArsenalSheet extends StatefulWidget {
         enigmaId: enigmaId,
         activeTools: activeTools,
         toolTimes: toolTimes,
+        allowAr: allowAr,
+        allowRadar: allowRadar,
+        allowMap: allowMap,
+        isBlocked: isBlocked,
+        arPrice: arPrice,
+        radarPrice: radarPrice,
+        mapPrice: mapPrice,
         onToolsUpdated: onToolsUpdated,
       ),
     );
@@ -74,41 +104,67 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
   bool _isLoadingBalance = true;
   String? _purchasingToolId;
 
-  static const List<ArsenalToolItem> _catalog = [
-    ArsenalToolItem(
-      id: 'compass',
-      title: 'Bússola Ancestral',
-      description: 'Aponta o vetor direcional e azimute magnético em tempo real até o enigma físico.',
-      price: 15.00,
-      icon: FontAwesomeIcons.compass,
-      accentColor: AppColors.amareloVale,
-    ),
-    ArsenalToolItem(
-      id: 'radar',
-      title: 'Radar Místico 360°',
-      description: 'Emite varreduras de proximidade em anéis concêntricos com resposta tátil acelerada.',
-      price: 10.00,
-      icon: FontAwesomeIcons.satelliteDish,
-      accentColor: AppColors.verdeVale,
-    ),
-    ArsenalToolItem(
-      id: 'anti_decoy',
-      title: 'Filtro Anti-Decoy',
-      description: 'Neutraliza pistas falsas e marcadores de distração espalhados pelos criadores.',
-      price: 4.00,
-      icon: FontAwesomeIcons.shieldHalved,
-      accentColor: Colors.cyanAccent,
-    ),
-    ArsenalToolItem(
-      id: 'instant_skip',
-      title: 'Desbloqueio de Cooldown',
-      description: 'Zera instantaneamente qualquer penalidade de tempo por erro de tentativa de código.',
-      price: 1.99,
-      icon: FontAwesomeIcons.bolt,
-      accentColor: Colors.amberAccent,
-      isConsumableInstant: true,
-    ),
-  ];
+  List<ArsenalToolItem> get _catalog {
+    final items = <ArsenalToolItem>[];
+    if (widget.allowAr) {
+      items.add(
+        ArsenalToolItem(
+          id: 'ar',
+          title: 'Visão AR (Câmera)',
+          description:
+              'Aponte a câmera e veja o marcador flutuante com a distância até o alvo em tempo real.',
+          whenToUse: 'Use quando quiser localizar a direção exata pela câmera.',
+          price: widget.arPrice,
+          icon: FontAwesomeIcons.eye,
+          accentColor: AppColors.amareloVale,
+        ),
+      );
+    }
+    if (widget.allowRadar) {
+      items.add(
+        ArsenalToolItem(
+          id: 'radar',
+          title: 'Radar de Sinais 360°',
+          description:
+              'Exibe os pontos prováveis da região com distância em metros e marcação dos locais já visitados.',
+          whenToUse: 'Use para explorar o entorno e comparar distâncias.',
+          price: widget.radarPrice,
+          icon: FontAwesomeIcons.satelliteDish,
+          accentColor: AppColors.verdeVale,
+        ),
+      );
+    }
+    if (widget.allowMap) {
+      items.add(
+        ArsenalToolItem(
+          id: 'map',
+          title: 'Mapa Tático (Raio 300m)',
+          description:
+              'Mostra no mapa a área do desafio e os pontos possíveis ao seu redor.',
+          whenToUse: 'Use para planejar sua rota pelas ruas da região.',
+          price: widget.mapPrice,
+          icon: FontAwesomeIcons.mapLocationDot,
+          accentColor: AppColors.verdeVale,
+        ),
+      );
+    }
+    if (widget.isBlocked) {
+      items.add(
+        const ArsenalToolItem(
+          id: 'instant_skip',
+          title: 'Pular Espera (Cooldown)',
+          description:
+              'Remove na hora o bloqueio de 3 minutos após errar tentativas de código.',
+          whenToUse: 'Use se quiser responder novamente sem esperar.',
+          price: 1.99,
+          icon: FontAwesomeIcons.bolt,
+          accentColor: Colors.amberAccent,
+          isConsumableInstant: true,
+        ),
+      );
+    }
+    return items;
+  }
 
   @override
   void initState() {
@@ -283,9 +339,20 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
 
           // Lista de Ferramentas
           Expanded(
-            child: ListView.separated(
+            child: _catalog.isEmpty
+                ? Center(
+                    child: Text(
+                      'Nenhuma ferramenta foi habilitada pelo criador para este enigma.',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        color: Colors.white60,
+                        fontSize: 13,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
               itemCount: _catalog.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 12),
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final item = _catalog[index];
                 final isPurchased = widget.activeTools.contains(item.id);
@@ -348,7 +415,16 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 color: Colors.white70,
-                                height: 1.3,
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Text(
+                              item.whenToUse,
+                              style: GoogleFonts.inter(
+                                fontSize: 10.5,
+                                color: item.accentColor.withValues(alpha: 0.9),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                             const SizedBox(height: 10),

@@ -176,47 +176,55 @@ class EnigmaHeader extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
-
-                // Botão de Acesso Rápido ao Arsenal do Caçador
-                GestureDetector(
-                  onTap: () {
-                    HapticFeedback.lightImpact();
-                    HunterArsenalSheet.show(
-                      context,
-                      eventId: controller.event.id,
-                      enigmaId: enigma.id,
-                      activeTools: controller.toolsPurchased,
-                      toolTimes: controller.toolTimes,
-                      onToolsUpdated: () => controller.fetchInitialStatus(context),
-                    );
-                  },
-                  child: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF131D24),
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: AppColors.amareloVale.withValues(alpha: 0.7),
-                        width: 1.2,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.amareloVale.withValues(alpha: 0.15),
-                          blurRadius: 8,
+                if (controller.hasAnyCreatorEnabledTool || controller.isBlocked) ...[
+                  const SizedBox(width: 8),
+                  // Botão de Acesso Rápido ao Arsenal do Caçador (apenas quando habilitado no enigma)
+                  GestureDetector(
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      HunterArsenalSheet.show(
+                        context,
+                        eventId: controller.event.id,
+                        enigmaId: enigma.id,
+                        activeTools: controller.toolsPurchased,
+                        toolTimes: controller.toolTimes,
+                        allowAr: controller.arEnabled,
+                        allowRadar: controller.radarEnabled,
+                        allowMap: controller.mapEnabled,
+                        isBlocked: controller.isBlocked,
+                        arPrice: controller.arPrice,
+                        radarPrice: controller.radarPrice,
+                        mapPrice: controller.mapPrice,
+                        onToolsUpdated: () => controller.fetchInitialStatus(context),
+                      );
+                    },
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF131D24),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppColors.amareloVale.withValues(alpha: 0.7),
+                          width: 1.2,
                         ),
-                      ],
-                    ),
-                    child: const Center(
-                      child: FaIcon(
-                        FontAwesomeIcons.toolbox,
-                        color: AppColors.amareloVale,
-                        size: 13,
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.amareloVale.withValues(alpha: 0.15),
+                            blurRadius: 8,
+                          ),
+                        ],
+                      ),
+                      child: const Center(
+                        child: FaIcon(
+                          FontAwesomeIcons.toolbox,
+                          color: AppColors.amareloVale,
+                          size: 13,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ],
             ),
           ),

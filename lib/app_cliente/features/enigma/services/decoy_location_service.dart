@@ -20,9 +20,9 @@ class DecoyTarget {
   LatLng toLatLng() => LatLng(latitude, longitude);
 }
 
-/// Serviço de geração determinística de 4 locais fake em raio de 300 metros do local verdadeiro.
+/// Serviço de geração determinística de 2 locais fake (3 sinais no total) em raio de 300 metros.
 class DecoyLocationService {
-  /// Gera deterministamente 5 alvos (1 verdadeiro + 4 fake) no raio de 300 metros.
+  /// Gera deterministamente 3 alvos (1 verdadeiro + 2 fake) no raio de 300 metros.
   /// A lista é embaralhada de forma determinística pelo [enigmaId] para que o local
   /// real não seja adivinhável pelo índice.
   static List<DecoyTarget> generateTargets({
@@ -47,13 +47,15 @@ class DecoyLocationService {
       ),
     );
 
-    // 2. Quatro Alvos Falsos distribuídos nos 4 quadrantes cardeais (entre 60m e 290m)
-    final List<double> baseAngles = [45.0, 135.0, 225.0, 315.0];
+    // 2. Dois Alvos Falsos em direções bem separadas (entre 65m e 285m no raio de 300m)
+    final double firstBearing = rng.nextDouble() * 360.0;
+    final List<double> baseAngles = [
+      firstBearing,
+      (firstBearing + 165.0 + (rng.nextDouble() * 40.0)) % 360.0,
+    ];
 
-    for (int i = 0; i < 4; i++) {
-      // Jitter angular de +/- 30 graus no quadrante
-      final double angleJitter = (rng.nextDouble() * 60.0) - 30.0;
-      final double bearing = (baseAngles[i] + angleJitter + 360.0) % 360.0;
+    for (int i = 0; i < 2; i++) {
+      final double bearing = baseAngles[i];
 
       // Distância estrita entre 65 metros e 285 metros (dentro do raio de 300m)
       final double distanceMeters = 65.0 + (rng.nextDouble() * 220.0);

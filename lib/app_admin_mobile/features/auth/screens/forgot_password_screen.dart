@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
-import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:lottie/lottie.dart';
+import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
+import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
+import 'package:oenigma/core/utils/app_colors.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -27,150 +27,121 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   }
 
   Future<void> _sendResetEmail() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
+    if (!_formKey.currentState!.validate()) return;
 
-      final authRepository = ref.read(authRepositoryProvider);
-      final error = await authRepository.sendPasswordResetEmail(
-        _emailController.text.trim(),
+    setState(() => _isLoading = true);
+
+    final authRepository = ref.read(authRepositoryProvider);
+    final error = await authRepository.sendPasswordResetEmail(
+      _emailController.text.trim(),
+    );
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (error == null) {
+      showStudioSnackBar(
+        context,
+        'E-mail de recuperação enviado! Verifique sua caixa de entrada.',
       );
-
-      if (mounted) {
-        if (error == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Email de recuperação enviado com sucesso! Verifique a sua caixa de entrada.',
-              ),
-              backgroundColor: Colors.green,
-            ),
-          );
-          Navigator.of(context).pop();
-        } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error), backgroundColor: Colors.red),
-          );
-        }
-        setState(() => _isLoading = false);
-      }
+      Navigator.of(context).pop();
+    } else {
+      showStudioSnackBar(context, error, isError: true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: darkBackground,
-      appBar: AppBar(
-        title: Text(
-          'Recuperar Senha',
-          style: GoogleFonts.orbitron(
-            fontWeight: FontWeight.w700,
-            color: Colors.white,
-          ),
-        ),
-        centerTitle: false,
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-      ),
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // Animação Lottie
-              Lottie.asset(
-                'assets/animations/reset_senha.json', // Animação de "dúvida" ou "problema"
-                height: 300,
-                width: 300,
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Perdeu a sua senha?',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text(
-                'Não se preocupe! Insira o seu email abaixo e nós enviaremos um link para redefinir a sua senha.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, color: secondaryTextColor),
-              ),
-              const SizedBox(height: 32),
-              Form(
-                key: _formKey,
-                child: Column(
-                  children: [
-                    TextFormField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      style: const TextStyle(color: textColor),
-                      decoration: InputDecoration(
-                        prefixIcon: const FaIcon(
-                          FontAwesomeIcons.envelope,
-                          color: secondaryTextColor,
-                        ),
-                        labelText: 'Email',
-                        labelStyle: const TextStyle(color: secondaryTextColor),
-                        filled: true,
-                        fillColor: cardColor,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: BorderSide.none,
-                        ),
-                        focusedBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(color: primaryAmber),
+    return StudioScaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            const StudioGlassHeader(
+              title: 'RECUPERAR SENHA',
+              badgeLabel: 'SEGURANÇA',
+              badgeIcon: FontAwesomeIcons.shieldHalved,
+              badgeColor: AppColors.amareloVale,
+            ),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 16,
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Lottie.asset(
+                        'assets/animations/reset_senha.json',
+                        height: 180,
+                        width: 180,
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'PERDEU A SUA CHAVE?',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.cinzel(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: Colors.white,
+                          letterSpacing: 1.0,
                         ),
                       ),
-                      validator: (val) {
-                        if (val == null || val.isEmpty) {
-                          return 'Por favor, insira um email.';
-                        }
-                        if (!val.contains('@')) {
-                          return 'Por favor, insira um email válido.';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 24),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _sendResetEmail,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: primaryAmber,
-                          foregroundColor: darkBackground,
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                      const SizedBox(height: 8),
+                      Text(
+                        'Informe o e-mail da sua conta de Criador e enviaremos um link para redefinição.',
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: EnigmaStudioTokens.mutedText,
+                          height: 1.45,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
+                      StudioCard(
+                        padding: const EdgeInsets.all(20),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              StudioTextField(
+                                controller: _emailController,
+                                label: 'E-mail cadastrado',
+                                hint: 'criador@oenigma.com',
+                                icon: FontAwesomeIcons.envelope,
+                                keyboardType: TextInputType.emailAddress,
+                                validator: (val) {
+                                  if (val == null || val.trim().isEmpty) {
+                                    return 'Informe um e-mail.';
+                                  }
+                                  if (!val.contains('@')) {
+                                    return 'E-mail inválido.';
+                                  }
+                                  return null;
+                                },
+                              ),
+                              const SizedBox(height: 20),
+                              StudioPrimaryButton(
+                                label: 'ENVIAR LINK',
+                                icon: FontAwesomeIcons.paperPlane,
+                                backgroundColor: AppColors.amareloVale,
+                                foregroundColor: Colors.black,
+                                isLoading: _isLoading,
+                                onPressed: _sendResetEmail,
+                              ),
+                            ],
                           ),
                         ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 24,
-                                width: 24,
-                                child: CircularProgressIndicator(
-                                  color: darkBackground,
-                                ),
-                              )
-                            : const Text(
-                                'Enviar Email',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

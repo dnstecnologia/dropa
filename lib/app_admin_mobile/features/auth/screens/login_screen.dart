@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
-import 'package:oenigma/app_admin_mobile/features/auth/screens/signup_screen.dart';
-import 'package:oenigma/app_admin_mobile/features/auth/screens/forgot_password_screen.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import '../../../../painel_admin_web/features/admin/screens/main_admin_screen.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
+import 'package:oenigma/app_admin_mobile/features/auth/screens/forgot_password_screen.dart';
+import 'package:oenigma/app_admin_mobile/features/auth/screens/signup_screen.dart';
+import 'package:oenigma/app_admin_mobile/features/studio/screens/creator_home_shell.dart';
+import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
+import 'package:oenigma/core/utils/app_colors.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final String? initialErrorMessage;
+
+  const LoginScreen({super.key, this.initialErrorMessage});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -21,6 +25,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   bool _isLoading = false;
   bool _isPasswordVisible = false;
+  String? _errorMessage;
+
+  @override
+  void initState() {
+    super.initState();
+    _errorMessage = widget.initialErrorMessage;
+  }
 
   @override
   void dispose() {
@@ -30,219 +41,68 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _handleLogin() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
-      final authRepository = ref.read(authRepositoryProvider);
-      final error = await authRepository.signInWithEmailAndPassword(
-        _emailController.text.trim(),
-        _passwordController.text.trim(),
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
+
+    final authRepository = ref.read(authRepositoryProvider);
+    final error = await authRepository.signInCreatorWithEmailAndPassword(
+      _emailController.text.trim(),
+      _passwordController.text.trim(),
+    );
+
+    if (!mounted) return;
+
+    if (error != null) {
+      setState(() {
+        _errorMessage = error;
+        _isLoading = false;
+      });
+      showStudioSnackBar(context, error, isError: true);
+    } else {
+      setState(() => _isLoading = false);
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const CreatorHomeShell()),
       );
-      if (mounted) {
-        if (error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(error), backgroundColor: Colors.red),
-          );
-        } else {
-          final user = authRepository.currentUser;
-          final isAdmin = user?.get<bool>('isAdmin') ?? false;
-          final role = user?.get<String>('role') ?? 'player';
-          if (!isAdmin && role != 'admin') {
-             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Acesso Restrito: Apenas administradores.'), backgroundColor: Colors.red),
-             );
-             await authRepository.signOut();
-             setState(() => _isLoading = false);
-             return;
-          }
-          Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (context) => const MainAdminScreen()));
-        }
-        setState(() => _isLoading = false);
-      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              //_buildHeaderBusula(),
-              const SizedBox(height: 1),
-              _buildHeader(),
-              const SizedBox(height: 48),
-              _buildLoginForm(),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Column(
-      children: [
-        Image.asset('assets/images/logo_enigma_city.png', scale: 0.1), //
-        const SizedBox(height: 1),
-      ],
-    );
-  }
-
-  Widget _buildLoginForm() {
-    return Container(
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: const Color(0xFF1E1E1E),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.3),
-            blurRadius: 10,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Form(
-        key: _formKey,
+    return StudioScaffold(
+      body: SafeArea(
         child: Column(
           children: [
-            _buildTextFormField(
-              controller: _emailController,
-              hintText: "Email",
-              prefixIcon: Container(
-                alignment: Alignment.center,
-                width: 48,
-                child: const FaIcon(
-                  FontAwesomeIcons.envelope,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-              ),
-              validator: (val) =>
-                  val!.isEmpty ? 'Por favor, insira um email' : null,
+            const StudioGlassHeader(
+              title: 'STUDIO CREATOR',
+              badgeLabel: 'MODO CRIADOR • MOBILE',
+              badgeIcon: FontAwesomeIcons.wandMagicSparkles,
+              badgeColor: AppColors.amareloVale,
+              showBackButton: false,
             ),
-            const SizedBox(height: 16),
-            _buildTextFormField(
-              controller: _passwordController,
-              hintText: "Senha",
-              prefixIcon: Container(
-                alignment: Alignment.center,
-                width: 48,
-                child: const FaIcon(
-                  FontAwesomeIcons.lock,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-              ),
-              obscureText: !_isPasswordVisible,
-              suffixIcon: IconButton(
-                icon: FaIcon(
-                  _isPasswordVisible
-                      ? FontAwesomeIcons.solidEyeSlash
-                      : FontAwesomeIcons.solidEye,
-                  color: Colors.grey,
-                  size: 20,
-                ),
-                onPressed: () =>
-                    setState(() => _isPasswordVisible = !_isPasswordVisible),
-              ),
-              validator: (val) => val!.length < 6
-                  ? 'A senha deve ter no mínimo 6 caracteres'
-                  : null,
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (context) => const ForgotPasswordScreen(),
-                    ),
-                  );
-                },
-                child: const Text(
-                  "Esqueceu a senha?",
-                  style: TextStyle(color: Colors.grey),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(30),
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFFFD54F), Color(0xFFF57F17)],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFFFFD54F).withValues(alpha: 0.3),
-                    blurRadius: 15,
-                    offset: const Offset(0, 5),
+            Expanded(
+              child: Center(
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 24,
+                    vertical: 20,
                   ),
-                ],
-              ),
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _handleLogin,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  shadowColor: Colors.transparent,
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  minimumSize: const Size(double.infinity, 50),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 24,
-                        width: 24,
-                        child: CircularProgressIndicator(color: Colors.black),
-                      )
-                    : const Text(
-                        "ENTRAR",
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.0,
-                        ),
-                      ),
-              ),
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Text(
-                  "Não tem uma conta? ",
-                  style: TextStyle(color: Colors.grey),
-                ),
-                TextButton(
-                  onPressed: _isLoading
-                      ? null
-                      : () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => const SignUpScreen(),
-                            ),
-                          );
-                        },
-                  child: const Text(
-                    "Cadastre-se",
-                    style: TextStyle(
-                      color: Color(0xFFD6B570),
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _buildHeroBadge(),
+                      const SizedBox(height: 24),
+                      _buildLoginCard(),
+                      const SizedBox(height: 20),
+                      _buildSignUpRow(),
+                    ],
                   ),
                 ),
-              ],
+              ),
             ),
           ],
         ),
@@ -250,39 +110,206 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     );
   }
 
-  Widget _buildTextFormField({
-    required TextEditingController controller,
-    required String hintText,
-    required Widget prefixIcon,
-    bool obscureText = false,
-    Widget? suffixIcon,
-    String? Function(String?)? validator,
-  }) {
-    return TextFormField(
-      controller: controller,
-      obscureText: obscureText,
-      validator: validator,
-      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: const Color(0xFF121212),
-        hintText: hintText,
-        hintStyle: const TextStyle(
-          color: Colors.grey,
-          fontWeight: FontWeight.bold,
+  Widget _buildHeroBadge() {
+    return Column(
+      children: [
+        Container(
+          width: 78,
+          height: 78,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: EnigmaStudioTokens.surface,
+            border: Border.all(
+              color: AppColors.amareloVale.withValues(alpha: 0.45),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.amareloVale.withValues(alpha: 0.16),
+                blurRadius: 20,
+              ),
+            ],
+          ),
+          child: const Center(
+            child: FaIcon(
+              FontAwesomeIcons.compassDrafting,
+              color: AppColors.amareloVale,
+              size: 30,
+            ),
+          ),
         ),
-        prefixIcon: prefixIcon,
-        suffixIcon: suffixIcon,
-        contentPadding: const EdgeInsets.symmetric(vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide.none,
+        const SizedBox(height: 16),
+        Text(
+          'FORJA DE EXPEDIÇÕES',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.cinzel(
+            color: Colors.white,
+            fontSize: 21,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.4,
+          ),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: Color(0xFFFFD54F), width: 1.5),
+        const SizedBox(height: 6),
+        Text(
+          'Crie, configure e publique eventos e enigmas diretamente do seu celular.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            color: EnigmaStudioTokens.mutedText,
+            fontSize: 12.5,
+            height: 1.45,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLoginCard() {
+    return StudioCard(
+      padding: const EdgeInsets.all(20),
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_errorMessage != null) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppColors.danger.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.danger.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const FaIcon(
+                      FontAwesomeIcons.circleExclamation,
+                      color: AppColors.danger,
+                      size: 14,
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: GoogleFonts.inter(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+            StudioTextField(
+              controller: _emailController,
+              label: 'E-mail do Criador',
+              hint: 'criador@oenigma.com',
+              icon: FontAwesomeIcons.envelope,
+              iconColor: AppColors.verdeVale,
+              keyboardType: TextInputType.emailAddress,
+              validator: (val) {
+                if (val == null || val.trim().isEmpty) {
+                  return 'Informe seu e-mail.';
+                }
+                if (!val.contains('@')) return 'E-mail inválido.';
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            StudioTextField(
+              controller: _passwordController,
+              label: 'Senha',
+              hint: '••••••',
+              icon: FontAwesomeIcons.lock,
+              iconColor: AppColors.amareloVale,
+              obscureText: !_isPasswordVisible,
+              suffixIcon: IconButton(
+                icon: FaIcon(
+                  _isPasswordVisible
+                      ? FontAwesomeIcons.eyeSlash
+                      : FontAwesomeIcons.eye,
+                  color: EnigmaStudioTokens.mutedText,
+                  size: 14,
+                ),
+                onPressed: () {
+                  setState(() => _isPasswordVisible = !_isPasswordVisible);
+                },
+              ),
+              validator: (val) {
+                if (val == null || val.isEmpty) return 'Informe sua senha.';
+                if (val.length < 6) return 'Mínimo de 6 caracteres.';
+                return null;
+              },
+            ),
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: _isLoading
+                    ? null
+                    : () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const ForgotPasswordScreen(),
+                          ),
+                        );
+                      },
+                child: Text(
+                  'Esqueceu a senha?',
+                  style: GoogleFonts.inter(
+                    color: AppColors.amareloVale,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            StudioPrimaryButton(
+              label: 'ENTRAR NO ESTÚDIO',
+              icon: FontAwesomeIcons.rightToBracket,
+              isLoading: _isLoading,
+              onPressed: _handleLogin,
+            ),
+          ],
         ),
       ),
+    );
+  }
+
+  Widget _buildSignUpRow() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Ainda não é parceiro? ',
+          style: GoogleFonts.inter(
+            color: EnigmaStudioTokens.mutedText,
+            fontSize: 12.5,
+          ),
+        ),
+        TextButton(
+          onPressed: _isLoading
+              ? null
+              : () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SignUpScreen()),
+                  );
+                },
+          child: Text(
+            'CADASTRAR-SE',
+            style: GoogleFonts.cinzel(
+              color: AppColors.amareloVale,
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              letterSpacing: 0.7,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

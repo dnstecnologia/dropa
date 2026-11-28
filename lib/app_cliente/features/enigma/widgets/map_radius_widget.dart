@@ -49,9 +49,12 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
   Position? _currentPosition;
   StreamSubscription<Position>? _positionSubscription;
 
-  late int _remainingSeconds;
+  late final ValueNotifier<int> _remainingSecondsNotifier;
   Timer? _countdownTimer;
   int _selectedTargetIndex = 0;
+  final Set<int> _checkedTargetIndexes = {};
+  Set<Marker> _cachedMarkers = {};
+  Set<Circle> _cachedCircles = {};
 
   static const String _darkMapStyle = '''
   [
@@ -89,28 +92,28 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.remainingSeconds;
+    _remainingSecondsNotifier = ValueNotifier<int>(widget.remainingSeconds);
     _obfuscatedCenter = LatLng(
       widget.destinationLatitude,
       widget.destinationLongitude,
     );
-
+    _rebuildMapOverlays();
     _initLocationFast();
     _startTimer();
   }
 
   void _startTimer() {
-    if (!widget.enableToolTimer || _remainingSeconds <= 0) return;
+    final initial = _remainingSecondsNotifier.value;
+    if (!widget.enableToolTimer || initial <= 0) return;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
-      setState(() {
-        _remainingSeconds--;
-        widget.onTick?.call(_remainingSeconds);
-        if (_remainingSeconds <= 0) {
-          timer.cancel();
-          widget.onTimeUp?.call();
-        }
-      });
+      final next = _remainingSecondsNotifier.value - 1;
+      _remainingSecondsNotifier.value = next;
+      widget.onTick?.call(next);
+      if (next <= 0) {
+        timer.cancel();
+        widget.onTimeUp?.call();
+      }
     });
   }
 
@@ -150,8 +153,50 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
   void dispose() {
     _positionSubscription?.cancel();
     _countdownTimer?.cancel();
+    _remainingSecondsNotifier.dispose();
     _mapController?.dispose();
     super.dispose();
+  }
+
+  void _fitPerimeterView() {
+    if (_mapController == null) return;
+    final targets = _effectiveTargets;
+    if (targets.isEmpty) return;
+
+    double minLat = targets.first.latitude;
+    double maxLat = targets.first.latitude;
+    double minLng = targets.first.longitude;
+    double maxLng = targets.first.longitude;
+
+    for (final t in targets) {
+      if (t.latitude < minLat) minLat = t.latitude;
+      if (t.latitude > maxLat) maxLat = t.latitude;
+      if (t.longitude < minLng) minLng = t.longitude;
+      if (t.longitude > maxLng) maxLng = t.longitude;
+    }
+    if (_currentPosition != null) {
+      final uLat = _currentPosition!.latitude;
+      final uLng = _currentPosition!.longitude;
+      if (uLat < minLat) minLat = uLat;
+      if (uLat > maxLat) maxLat = uLat;
+      if (uLng < minLng) minLng = uLng;
+      if (uLng > maxLng) maxLng = uLng;
+    }
+
+    _mapController!.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(minLat - 0.0005, minLng - 0.0005),
+          northeast: LatLng(maxLat + 0.0005, maxLng + 0.0005),
+        ),
+        48,
+      ),
+    );
+  }
+
+  void _rebuildMapOverlays() {
+    _cachedMarkers = _buildMarkers();
+    _cachedCircles = _buildCircles();
   }
 
   void _recenterTarget(LatLng target) {
@@ -198,17 +243,29 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
     for (int i = 0; i < targets.length; i++) {
       final t = targets[i];
       final isSel = i == _selectedTargetIndex;
+      final isChecked = _checkedTargetIndexes.contains(i);
       markers.add(
         Marker(
           markerId: MarkerId('target_${t.index}'),
           position: LatLng(t.latitude, t.longitude),
+          alpha: isChecked ? 0.55 : 1.0,
           icon: BitmapDescriptor.defaultMarkerWithHue(
-            isSel ? BitmapDescriptor.hueYellow : BitmapDescriptor.hueCyan,
+            isChecked
+                ? BitmapDescriptor.hueGreen
+                : (isSel ? BitmapDescriptor.hueYellow : BitmapDescriptor.hueCyan),
           ),
           infoWindow: InfoWindow(
-            title: 'Sinal #${t.index}',
-            snippet: 'Eco no perímetro de 300m.',
+            title: isChecked ? 'Sinal #${t.index} (Visitado)' : 'Sinal #${t.index}',
+            snippet: isChecked
+                ? 'Marcado como já verificado.'
+                : 'Eco no perímetro de 300m.',
           ),
+          onTap: () {
+            setState(() {
+              _selectedTargetIndex = i;
+              _rebuildMapOverlays();
+            });
+          },
         ),
       );
     }
@@ -353,44 +410,84 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                 ],
               ),
 
-              // 2. SELETOR DE ALVOS (Se houver múltiplos)
-              if (targets.length > 1)
+              // 2. SELETOR DE ALVOS (Com distância e marcação de já visitado)
+              if (targets.length > 1) ...[
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: List.generate(targets.length, (idx) {
                       final isSel = idx == _selectedTargetIndex;
+                      final isChecked = _checkedTargetIndexes.contains(idx);
                       final t = targets[idx];
+                      final distM = _currentPosition != null
+                          ? ' • ${Geolocator.distanceBetween(_currentPosition!.latitude, _currentPosition!.longitude, t.latitude, t.longitude).round()}m'
+                          : '';
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: GestureDetector(
                           onTap: () {
                             HapticFeedback.selectionClick();
                             SoundService.playClick();
-                            setState(() => _selectedTargetIndex = idx);
+                            setState(() {
+                              _selectedTargetIndex = idx;
+                              _rebuildMapOverlays();
+                            });
                             _recenterTarget(LatLng(t.latitude, t.longitude));
+                          },
+                          onLongPress: () {
+                            HapticFeedback.mediumImpact();
+                            setState(() {
+                              if (isChecked) {
+                                _checkedTargetIndexes.remove(idx);
+                              } else {
+                                _checkedTargetIndexes.add(idx);
+                              }
+                              _rebuildMapOverlays();
+                            });
                           },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isSel ? const Color(0xFF00A4B4) : const Color(0xFF0C1417),
+                              color: isSel
+                                  ? const Color(0xFF00A4B4)
+                                  : const Color(0xFF0C1417),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSel
                                     ? const Color(0xFF00A4B4)
-                                    : Colors.white.withValues(alpha: 0.15),
+                                    : (isChecked
+                                          ? AppColors.verdeVale.withValues(alpha: 0.45)
+                                          : Colors.white.withValues(alpha: 0.15)),
                                 width: 1,
                               ),
                             ),
-                            child: Text(
-                              'Sinal ${idx + 1}',
-                              style: GoogleFonts.cinzel(
-                                color: isSel ? Colors.black : Colors.white70,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isChecked) ...[
+                                  FaIcon(
+                                    FontAwesomeIcons.check,
+                                    size: 8.5,
+                                    color: isSel ? Colors.black : AppColors.verdeVale,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  'Sinal ${idx + 1}$distM',
+                                  style: GoogleFonts.inter(
+                                    color: isSel
+                                        ? Colors.black
+                                        : (isChecked ? Colors.white54 : Colors.white70),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: isChecked
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -398,6 +495,48 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                     }),
                   ),
                 ),
+                const SizedBox(height: 5),
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (_checkedTargetIndexes.contains(_selectedTargetIndex)) {
+                        _checkedTargetIndexes.remove(_selectedTargetIndex);
+                      } else {
+                        _checkedTargetIndexes.add(_selectedTargetIndex);
+                      }
+                      _rebuildMapOverlays();
+                    });
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FaIcon(
+                        _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? FontAwesomeIcons.circleCheck
+                            : FontAwesomeIcons.circle,
+                        size: 11,
+                        color: _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? AppColors.verdeVale
+                            : AppColors.cinzaMedio,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? 'Sinal ${_selectedTargetIndex + 1} marcado como visitado'
+                            : 'Marcar Sinal ${_selectedTargetIndex + 1} como já verificado',
+                        style: GoogleFonts.inter(
+                          color: _checkedTargetIndexes.contains(_selectedTargetIndex)
+                              ? AppColors.verdeVale
+                              : AppColors.cinzaMedio,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               // 3. MAPA DA EXPEDIÇÃO (HERO PRINCIPAL COM CONTROLES FLUTUANTES)
               Expanded(
@@ -444,8 +583,8 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                         myLocationButtonEnabled: false,
                         zoomControlsEnabled: false,
                         compassEnabled: true,
-                        markers: _buildMarkers(),
-                        circles: _buildCircles(),
+                        markers: _cachedMarkers,
+                        circles: _cachedCircles,
                         style: _darkMapStyle,
                         onMapCreated: (controller) => _mapController = controller,
                       ),
@@ -471,6 +610,11 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                             _buildMapFloatingButton(
                               icon: FontAwesomeIcons.locationArrow,
                               onTap: _recenterUser,
+                            ),
+                            const SizedBox(height: 6),
+                            _buildMapFloatingButton(
+                              icon: FontAwesomeIcons.maximize,
+                              onTap: _fitPerimeterView,
                             ),
                           ],
                         ),
@@ -528,41 +672,49 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                     ],
                   ),
 
-                  // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E1708),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFF3A522).withValues(alpha: 0.5),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FaIcon(
-                          widget.enableToolTimer
-                              ? FontAwesomeIcons.hourglassHalf
-                              : FontAwesomeIcons.infinity,
-                          color: const Color(0xFFF3A522),
-                          size: 10,
+                  // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA (ISOLADO)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _remainingSecondsNotifier,
+                    builder: (context, remaining, _) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4.5,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.enableToolTimer
-                              ? _formatTime(_remainingSeconds)
-                              : 'ILIMITADO',
-                          style: GoogleFonts.orbitron(
-                            color: const Color(0xFFF3A522),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E1708),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFF3A522).withValues(alpha: 0.5),
+                            width: 1.2,
                           ),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FaIcon(
+                              widget.enableToolTimer
+                                  ? FontAwesomeIcons.hourglassHalf
+                                  : FontAwesomeIcons.infinity,
+                              color: const Color(0xFFF3A522),
+                              size: 10,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.enableToolTimer
+                                  ? _formatTime(remaining)
+                                  : 'ILIMITADO',
+                              style: GoogleFonts.orbitron(
+                                color: const Color(0xFFF3A522),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

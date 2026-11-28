@@ -58,11 +58,12 @@ class _RadarWidgetState extends State<RadarWidget>
   int _selectedTargetIndex = 0;
   DateTime? _lastHapticTime;
 
-  late int _remainingSeconds;
+  late final ValueNotifier<int> _remainingSecondsNotifier;
   Timer? _countdownTimer;
 
   final Map<int, double> _targetDistances = {};
   final Map<int, double> _targetBearings = {};
+  final Set<int> _checkedTargetIndexes = {};
 
   List<DecoyTarget> get _effectiveTargets {
     if (widget.targets != null && widget.targets!.isNotEmpty) {
@@ -85,7 +86,7 @@ class _RadarWidgetState extends State<RadarWidget>
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.remainingSeconds;
+    _remainingSecondsNotifier = ValueNotifier<int>(widget.remainingSeconds);
 
     // 1. Feixe de Varredura Sonar (360° em 3 segundos)
     _sweepController = AnimationController(
@@ -106,17 +107,17 @@ class _RadarWidgetState extends State<RadarWidget>
   }
 
   void _startTimer() {
-    if (!widget.enableToolTimer || _remainingSeconds <= 0) return;
+    final initial = _remainingSecondsNotifier.value;
+    if (!widget.enableToolTimer || initial <= 0) return;
     _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted) return;
-      setState(() {
-        _remainingSeconds--;
-        widget.onTick?.call(_remainingSeconds);
-        if (_remainingSeconds <= 0) {
-          timer.cancel();
-          widget.onTimeUp?.call();
-        }
-      });
+      final next = _remainingSecondsNotifier.value - 1;
+      _remainingSecondsNotifier.value = next;
+      widget.onTick?.call(next);
+      if (next <= 0) {
+        timer.cancel();
+        widget.onTimeUp?.call();
+      }
     });
   }
 
@@ -162,8 +163,11 @@ class _RadarWidgetState extends State<RadarWidget>
         if (FlutterCompass.events != null) {
           _compassSubscription = FlutterCompass.events!.listen(
             (event) {
-              if (mounted && event.heading != null) {
-                setState(() => _deviceHeading = event.heading!);
+              final heading = event.heading;
+              if (mounted &&
+                  heading != null &&
+                  (heading - _deviceHeading).abs() >= 1.5) {
+                setState(() => _deviceHeading = heading);
               }
             },
             onError: (_) {},
@@ -228,6 +232,7 @@ class _RadarWidgetState extends State<RadarWidget>
     _sweepController.dispose();
     _pulseController.dispose();
     _countdownTimer?.cancel();
+    _remainingSecondsNotifier.dispose();
     super.dispose();
   }
 
@@ -353,14 +358,17 @@ class _RadarWidgetState extends State<RadarWidget>
                 ],
               ),
 
-              // 2. SELETOR DE ALVOS (Se houver múltiplos)
-              if (targets.length > 1)
+              // 2. SELETOR DE ALVOS (Com distância e marcação de já visitado)
+              if (targets.length > 1) ...[
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   child: Row(
                     children: List.generate(targets.length, (idx) {
                       final isSel = idx == _selectedTargetIndex;
+                      final isChecked = _checkedTargetIndexes.contains(idx);
+                      final d = _targetDistances[idx];
+                      final distLabel = d != null ? ' • ${d.round()}m' : '';
                       return Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 3),
                         child: GestureDetector(
@@ -369,26 +377,60 @@ class _RadarWidgetState extends State<RadarWidget>
                             SoundService.playClick();
                             setState(() => _selectedTargetIndex = idx);
                           },
+                          onLongPress: () {
+                            HapticFeedback.mediumImpact();
+                            setState(() {
+                              if (isChecked) {
+                                _checkedTargetIndexes.remove(idx);
+                              } else {
+                                _checkedTargetIndexes.add(idx);
+                              }
+                            });
+                          },
                           child: AnimatedContainer(
                             duration: const Duration(milliseconds: 200),
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                             decoration: BoxDecoration(
-                              color: isSel ? const Color(0xFF00A4B4) : const Color(0xFF0C1417),
+                              color: isSel
+                                  ? const Color(0xFF00A4B4)
+                                  : (isChecked
+                                        ? Colors.white.withValues(alpha: 0.04)
+                                        : const Color(0xFF0C1417)),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isSel
                                     ? const Color(0xFF00A4B4)
-                                    : Colors.white.withValues(alpha: 0.15),
+                                    : (isChecked
+                                          ? AppColors.verdeVale.withValues(alpha: 0.45)
+                                          : Colors.white.withValues(alpha: 0.15)),
                                 width: 1,
                               ),
                             ),
-                            child: Text(
-                              'Sinal ${idx + 1}',
-                              style: GoogleFonts.cinzel(
-                                color: isSel ? Colors.black : Colors.white70,
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                              ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (isChecked) ...[
+                                  FaIcon(
+                                    FontAwesomeIcons.check,
+                                    size: 8.5,
+                                    color: isSel ? Colors.black : AppColors.verdeVale,
+                                  ),
+                                  const SizedBox(width: 4),
+                                ],
+                                Text(
+                                  'Sinal ${idx + 1}$distLabel',
+                                  style: GoogleFonts.inter(
+                                    color: isSel
+                                        ? Colors.black
+                                        : (isChecked ? Colors.white54 : Colors.white70),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    decoration: isChecked
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -396,6 +438,47 @@ class _RadarWidgetState extends State<RadarWidget>
                     }),
                   ),
                 ),
+                const SizedBox(height: 6),
+                GestureDetector(
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      if (_checkedTargetIndexes.contains(_selectedTargetIndex)) {
+                        _checkedTargetIndexes.remove(_selectedTargetIndex);
+                      } else {
+                        _checkedTargetIndexes.add(_selectedTargetIndex);
+                      }
+                    });
+                  },
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      FaIcon(
+                        _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? FontAwesomeIcons.circleCheck
+                            : FontAwesomeIcons.circle,
+                        size: 11,
+                        color: _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? AppColors.verdeVale
+                            : AppColors.cinzaMedio,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _checkedTargetIndexes.contains(_selectedTargetIndex)
+                            ? 'Sinal ${_selectedTargetIndex + 1} marcado como visitado'
+                            : 'Marcar Sinal ${_selectedTargetIndex + 1} como já verificado',
+                        style: GoogleFonts.inter(
+                          color: _checkedTargetIndexes.contains(_selectedTargetIndex)
+                              ? AppColors.verdeVale
+                              : AppColors.cinzaMedio,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
 
               // 3. DISPLAY DO SONAR (HERO PRINCIPAL)
               Expanded(
@@ -531,41 +614,49 @@ class _RadarWidgetState extends State<RadarWidget>
                     }).toList(),
                   ),
 
-                  // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF1E1708),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: const Color(0xFFF3A522).withValues(alpha: 0.5),
-                        width: 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FaIcon(
-                          widget.enableToolTimer
-                              ? FontAwesomeIcons.hourglassHalf
-                              : FontAwesomeIcons.infinity,
-                          color: const Color(0xFFF3A522),
-                          size: 10,
+                  // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA (ISOLADO)
+                  ValueListenableBuilder<int>(
+                    valueListenable: _remainingSecondsNotifier,
+                    builder: (context, remaining, _) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4.5,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          widget.enableToolTimer
-                              ? _formatTime(_remainingSeconds)
-                              : 'ILIMITADO',
-                          style: GoogleFonts.orbitron(
-                            color: const Color(0xFFF3A522),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 0.5,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF1E1708),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: const Color(0xFFF3A522).withValues(alpha: 0.5),
+                            width: 1.2,
                           ),
                         ),
-                      ],
-                    ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FaIcon(
+                              widget.enableToolTimer
+                                  ? FontAwesomeIcons.hourglassHalf
+                                  : FontAwesomeIcons.infinity,
+                              color: const Color(0xFFF3A522),
+                              size: 10,
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              widget.enableToolTimer
+                                  ? _formatTime(remaining)
+                                  : 'ILIMITADO',
+                              style: GoogleFonts.orbitron(
+                                color: const Color(0xFFF3A522),
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

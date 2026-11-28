@@ -25,6 +25,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   late AnimationController _laserController;
   String? _detectedQRCode;
   bool _isTorchOn = false;
+  bool _isZoomed = false;
 
   @override
   void initState() {
@@ -48,6 +49,16 @@ class _ScannerScreenState extends State<ScannerScreen>
       await _scannerController.toggleTorch();
       SoundService.playClick();
       if (mounted) setState(() => _isTorchOn = !_isTorchOn);
+      HapticFeedback.selectionClick();
+    } catch (_) {}
+  }
+
+  Future<void> _toggleZoom() async {
+    try {
+      final next = !_isZoomed;
+      await _scannerController.setZoomScale(next ? 0.5 : 0.0);
+      SoundService.playClick();
+      if (mounted) setState(() => _isZoomed = next);
       HapticFeedback.selectionClick();
     } catch (_) {}
   }
@@ -360,29 +371,59 @@ class _ScannerScreenState extends State<ScannerScreen>
                             ),
                           ),
                           Text(
-                            'ENQUADRE O QR CODE SAGRADO',
-                            style: GoogleFonts.cinzel(
-                              fontSize: 9,
-                              fontWeight: FontWeight.w700,
+                            'APONTE PARA O QR CODE DO DESAFIO',
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
                               color: AppColors.amareloVale,
-                              letterSpacing: 0.8,
                             ),
                           ),
                         ],
                       ),
                     ),
 
-                    // Ações: Tocha e Trocar Câmera
+                    // Ações: Zoom, Lanterna e Trocar Câmera
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        GestureDetector(
+                          onTap: _toggleZoom,
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: _isZoomed
+                                  ? AppColors.verdeVale
+                                  : const Color(0xFF131D24),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _isZoomed
+                                    ? AppColors.verdeVale
+                                    : Colors.white.withValues(alpha: 0.12),
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                _isZoomed ? '2x' : '1x',
+                                style: GoogleFonts.orbitron(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         GestureDetector(
                           onTap: _toggleTorch,
                           child: Container(
                             width: 38,
                             height: 38,
                             decoration: BoxDecoration(
-                              color: _isTorchOn ? AppColors.amareloVale : const Color(0xFF131D24),
+                              color: _isTorchOn
+                                  ? AppColors.amareloVale
+                                  : const Color(0xFF131D24),
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: _isTorchOn
@@ -392,7 +433,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                             ),
                             child: Center(
                               child: FaIcon(
-                                FontAwesomeIcons.fire,
+                                FontAwesomeIcons.bolt,
                                 color: _isTorchOn ? Colors.black : Colors.white,
                                 size: 14,
                               ),
@@ -441,11 +482,11 @@ class _ScannerScreenState extends State<ScannerScreen>
                   onPressed: _openManualCodeSheet,
                   icon: const FaIcon(FontAwesomeIcons.keyboard, size: 13),
                   label: Text(
-                    'INSCREVER CÓDIGO MANUAL',
+                    'CÂMERA NÃO LEU? DIGITAR CÓDIGO',
                     style: GoogleFonts.cinzel(
                       fontWeight: FontWeight.w800,
                       fontSize: 11,
-                      letterSpacing: 0.8,
+                      letterSpacing: 0.6,
                     ),
                   ),
                   style: ElevatedButton.styleFrom(

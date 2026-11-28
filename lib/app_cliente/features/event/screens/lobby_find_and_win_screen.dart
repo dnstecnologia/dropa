@@ -82,9 +82,11 @@ class _LobbyFindEndWinScreenState extends ConsumerState<LobbyFindEndWinScreen>
             'code': '', // SecOps Blindagem: resposta correta mantida oculta no servidor
             'icon': map['icon'] ?? 'skull',
             'difficulty': map['difficulty'] ?? 'MÉDIA',
+            'hasAr': map['hasAr'] == true || map['hasCompass'] == true,
             'hasCompass': map['hasCompass'] == true,
             'hasMap': map['hasMap'] == true,
             'hasRadar': map['hasRadar'] == true,
+            'arPrice': map['arPrice'] ?? map['compassPrice'],
             'compassPrice': map['compassPrice'],
             'mapPrice': map['mapPrice'],
             'radarPrice': map['radarPrice'],

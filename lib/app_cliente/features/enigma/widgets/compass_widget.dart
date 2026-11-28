@@ -267,7 +267,7 @@ class _CompassWidgetState extends State<CompassWidget>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              // 1. CABEÇALHO LIMPO (Apenas Título e Botão Expandir - Sem Timer no Topo)
+              // 1. CABEÇALHO LIMPO (Título + Guia de Calibração + Expandir)
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -291,7 +291,7 @@ class _CompassWidgetState extends State<CompassWidget>
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'BÚSSOLA DOURADA',
+                        'BÚSSOLA',
                         style: GoogleFonts.cinzel(
                           color: Colors.white,
                           fontSize: 13,
@@ -302,12 +302,61 @@ class _CompassWidgetState extends State<CompassWidget>
                     ],
                   ),
 
-                  // Botão Expandir
-                  if (widget.onExpand != null)
-                    GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        SoundService.playClick();
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      GestureDetector(
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Para calibrar: faça um movimento em forma de "8" (∞) no ar com o celular por 3 segundos.',
+                              ),
+                              backgroundColor: AppColors.verdeVale,
+                              duration: Duration(seconds: 4),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0C1417),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.14),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const FaIcon(
+                                FontAwesomeIcons.infinity,
+                                size: 9.5,
+                                color: AppColors.amareloVale,
+                              ),
+                              const SizedBox(width: 5),
+                              Text(
+                                'Calibrar',
+                                style: GoogleFonts.inter(
+                                  color: Colors.white70,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (widget.onExpand != null) ...[
+                        const SizedBox(width: 6),
+                        GestureDetector(
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            SoundService.playClick();
                         widget.onExpand!();
                       },
                       child: Container(
@@ -341,7 +390,39 @@ class _CompassWidgetState extends State<CompassWidget>
                         ),
                       ),
                     ),
+                      ],
+                    ],
+                  ),
                 ],
+              ),
+
+              // Orientação humana em 1 linha
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: isLockedOn
+                      ? AppColors.verdeVale.withValues(alpha: 0.16)
+                      : const Color(0xFF0C1417),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: isLockedOn
+                        ? AppColors.verdeVale.withValues(alpha: 0.55)
+                        : Colors.white.withValues(alpha: 0.08),
+                  ),
+                ),
+                child: Text(
+                  isLockedOn
+                      ? '✓ Alinhado! Siga em frente nesta direção'
+                      : (diffDegrees > 0
+                            ? 'Gire o corpo para a direita ↻ até alinhar a seta'
+                            : 'Gire o corpo para a esquerda ↺ até alinhar a seta'),
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.inter(
+                    color: isLockedOn ? AppColors.verdeVale : Colors.white70,
+                    fontSize: 11,
+                    fontWeight: isLockedOn ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
               ),
 
               // 2. SELETOR DE SINAIS (Se houver múltiplos)

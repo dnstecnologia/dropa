@@ -1,0 +1,388 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+
+final creatorRepositoryProvider = Provider<CreatorRepository>((ref) {
+  return CreatorRepository();
+});
+
+/// Repositório dedicado às operações mobile-first do Studio Creator
+/// (Eventos, Fases, Enigmas, Dicas e isolamento por criador).
+class CreatorRepository {
+  Future<ParseUser?> getCurrentUser() async {
+    return await ParseUser.currentUser() as ParseUser?;
+  }
+
+  bool isMasterAdmin(ParseUser? user) {
+    if (user == null) return false;
+    final role = (user.get<String>('role') ?? '').toLowerCase();
+    final isAdmin = user.get<bool>('isAdmin') ?? false;
+    return isAdmin || role == 'admin' || role == 'administrador';
+  }
+
+  /// Lista eventos do criador logado (ou todos quando administrador).
+  Future<List<ParseObject>> fetchEvents() async {
+    final user = await getCurrentUser();
+    final isMaster = isMasterAdmin(user);
+
+    QueryBuilder<ParseObject> query = QueryBuilder<ParseObject>(
+      ParseObject('Event'),
+    )..orderByDescending('createdAt');
+
+    if (!isMaster && user?.objectId != null) {
+      final creatorId = user!.objectId!;
+      final qCreator = QueryBuilder<ParseObject>(ParseObject('Event'))
+        ..whereEqualTo('creatorId', creatorId);
+      final qOwner = QueryBuilder<ParseObject>(ParseObject('Event'))
+        ..whereEqualTo('ownerId', creatorId);
+      query = QueryBuilder.or(ParseObject('Event'), [qCreator, qOwner])
+        ..orderByDescending('createdAt');
+    }
+
+    final response = await query.query();
+    if (response.success && response.results != null) {
+      return List<ParseObject>.from(response.results!);
+    }
+    if (!response.success && response.error != null) {
+      throw Exception(response.error!.message);
+    }
+    return [];
+  }
+
+  Future<String> saveEvent({
+    String? eventId,
+    required Map<String, dynamic> data,
+  }) async {
+    final user = await getCurrentUser();
+    final payloadData = Map<String, dynamic>.from(data);
+
+    if (eventId == null && user?.objectId != null) {
+      payloadData.putIfAbsent('creatorId', () => user!.objectId);
+      payloadData.putIfAbsent('ownerId', () => user!.objectId);
+      payloadData.putIfAbsent(
+        'creatorName',
+        () => user!.get<String>('name') ?? user.username ?? 'Criador',
+      );
+      final userIg =
+          user!.get<String>('creatorInstagram') ??
+          user.get<String>('instagram');
+      if (userIg != null && userIg.trim().isNotEmpty) {
+        payloadData.putIfAbsent('creatorInstagram', () => userIg.trim());
+      }
+    }
+
+    final params = <String, dynamic>{
+      'eventId': ?eventId,
+      'data': payloadData,
+    };
+
+    final response = await ParseCloudFunction(
+      'createOrUpdateEvent',
+    ).execute(parameters: params);
+
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao salvar evento.');
+    }
+
+    if (response.result is Map && response.result['eventId'] != null) {
+      return response.result['eventId'].toString();
+    }
+    return eventId ?? '';
+  }
+
+  Future<void> toggleEventStatus(String eventId, String newStatus) async {
+    final response = await ParseCloudFunction('toggleEventStatus').execute(
+      parameters: {'eventId': eventId, 'newStatus': newStatus},
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao alterar status.');
+    }
+  }
+
+  Future<void> deleteEvent(String eventId) async {
+    final response = await ParseCloudFunction(
+      'deleteEvent',
+    ).execute(parameters: {'eventId': eventId});
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao excluir evento.');
+    }
+  }
+
+  // --- FASES ---
+
+  Future<List<ParseObject>> fetchPhases(String eventId) async {
+    final qPointer = QueryBuilder<ParseObject>(ParseObject('Phase'))
+      ..whereEqualTo(
+        'event',
+        (ParseObject('Event')..objectId = eventId).toPointer(),
+      );
+    final qId = QueryBuilder<ParseObject>(ParseObject('Phase'))
+      ..whereEqualTo('eventId', eventId);
+
+    final query = QueryBuilder.or(ParseObject('Phase'), [qPointer, qId])
+      ..orderByAscending('order');
+
+    final response = await query.query();
+    if (response.success && response.results != null) {
+      return List<ParseObject>.from(response.results!);
+    }
+    return [];
+  }
+
+  Future<String> savePhase({
+    required String eventId,
+    String? phaseId,
+    required Map<String, dynamic> data,
+  }) async {
+    final response = await ParseCloudFunction('createOrUpdatePhase').execute(
+      parameters: {
+        'eventId': eventId,
+        'phaseId': ?phaseId,
+        'data': data,
+      },
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao salvar fase.');
+    }
+    if (response.result is Map && response.result['phaseId'] != null) {
+      return response.result['phaseId'].toString();
+    }
+    return phaseId ?? '';
+  }
+
+  Future<void> deletePhase({
+    required String eventId,
+    required String phaseId,
+  }) async {
+    final response = await ParseCloudFunction('deletePhase').execute(
+      parameters: {'eventId': eventId, 'phaseId': phaseId},
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao excluir fase.');
+    }
+  }
+
+  // --- ENIGMAS ---
+
+  Future<List<ParseObject>> fetchEnigmas({
+    required String eventId,
+    String? phaseId,
+  }) async {
+    final QueryBuilder<ParseObject> query;
+    if (phaseId != null && phaseId.isNotEmpty) {
+      final qPtr = QueryBuilder<ParseObject>(ParseObject('Enigma'))
+        ..whereEqualTo(
+          'phase',
+          (ParseObject('Phase')..objectId = phaseId).toPointer(),
+        );
+      final qId = QueryBuilder<ParseObject>(ParseObject('Enigma'))
+        ..whereEqualTo('phaseId', phaseId);
+      query = QueryBuilder.or(ParseObject('Enigma'), [qPtr, qId]);
+    } else {
+      final qPtr = QueryBuilder<ParseObject>(ParseObject('Enigma'))
+        ..whereEqualTo(
+          'event',
+          (ParseObject('Event')..objectId = eventId).toPointer(),
+        );
+      final qId = QueryBuilder<ParseObject>(ParseObject('Enigma'))
+        ..whereEqualTo('eventId', eventId);
+      query = QueryBuilder.or(ParseObject('Enigma'), [qPtr, qId]);
+    }
+
+    query.orderByAscending('order');
+    final response = await query.query();
+    if (response.success && response.results != null) {
+      return List<ParseObject>.from(response.results!);
+    }
+    return [];
+  }
+
+  Future<String> saveEnigma({
+    required String eventId,
+    String? phaseId,
+    String? enigmaId,
+    required Map<String, dynamic> data,
+  }) async {
+    final response = await ParseCloudFunction('createOrUpdateEnigma').execute(
+      parameters: {
+        'eventId': eventId,
+        'phaseId': ?phaseId,
+        'enigmaId': ?enigmaId,
+        'data': data,
+      },
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao salvar enigma.');
+    }
+    if (response.result is Map && response.result['enigmaId'] != null) {
+      return response.result['enigmaId'].toString();
+    }
+    return enigmaId ?? '';
+  }
+
+  Future<void> deleteEnigma(String enigmaId) async {
+    final response = await ParseCloudFunction('deleteEnigma').execute(
+      parameters: {'enigmaId': enigmaId},
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao excluir enigma.');
+    }
+  }
+
+  // --- DICAS (HINTS) ---
+
+  Future<List<ParseObject>> fetchHints({String? linkedEnigmaId}) async {
+    final user = await getCurrentUser();
+    final isMaster = isMasterAdmin(user);
+
+    final query = QueryBuilder<ParseObject>(ParseObject('Hint'))
+      ..orderByDescending('createdAt');
+
+    if (linkedEnigmaId != null && linkedEnigmaId.isNotEmpty) {
+      query
+        ..whereEqualTo('linkedEnigmaId', linkedEnigmaId)
+        ..orderByAscending('order');
+    } else if (!isMaster && user?.objectId != null) {
+      query.whereEqualTo('creatorId', user!.objectId);
+    }
+
+    final response = await query.query();
+    if (response.success && response.results != null) {
+      return List<ParseObject>.from(response.results!);
+    }
+    return [];
+  }
+
+  Future<String> saveHint({
+    String? hintId,
+    required Map<String, dynamic> data,
+  }) async {
+    final user = await getCurrentUser();
+    final payloadData = Map<String, dynamic>.from(data);
+    if (hintId == null && user?.objectId != null) {
+      payloadData.putIfAbsent('creatorId', () => user!.objectId);
+    }
+
+    final response = await ParseCloudFunction('createOrUpdateHint').execute(
+      parameters: {
+        'hintId': ?hintId,
+        'data': payloadData,
+      },
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao salvar dica.');
+    }
+    if (response.result is Map && response.result['hintId'] != null) {
+      return response.result['hintId'].toString();
+    }
+    return hintId ?? '';
+  }
+
+  Future<void> assignHintToEnigma({
+    required String hintId,
+    String? enigmaId,
+    String? eventId,
+    String? eventName,
+  }) async {
+    final response = await ParseCloudFunction('assignHintToEnigma').execute(
+      parameters: {
+        'hintId': hintId,
+        'enigmaId': ?enigmaId,
+        'eventId': ?eventId,
+        'eventName': ?eventName,
+      },
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao vincular dica.');
+    }
+  }
+
+  Future<void> deleteHint(String hintId) async {
+    final response = await ParseCloudFunction('deleteHint').execute(
+      parameters: {'hintId': hintId},
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao excluir dica.');
+    }
+  }
+
+  /// Métricas resumidas do criador para exibição no cabeçalho / perfil.
+  Future<Map<String, int>> fetchStudioMetrics() async {
+    final events = await fetchEvents();
+    final openEvents = events.where((e) => e.get<String>('status') == 'open').length;
+    final draftEvents = events.where((e) => e.get<String>('status') != 'open').length;
+
+    int enigmasCount = 0;
+    final eventIds = events.map((e) => e.objectId).whereType<String>().toList();
+    if (eventIds.isNotEmpty) {
+      final eq = QueryBuilder<ParseObject>(ParseObject('Enigma'))
+        ..whereContainedIn('eventId', eventIds);
+      final countRes = await eq.count();
+      if (countRes.success) {
+        enigmasCount = countRes.count;
+      }
+    }
+
+    return {
+      'totalEvents': events.length,
+      'openEvents': openEvents,
+      'draftEvents': draftEvents,
+      'totalEnigmas': enigmasCount,
+    };
+  }
+
+  /// Clona uma expedição completa (Evento + Fases + Enigmas + Dicas) como rascunho.
+  Future<String> duplicateEvent(String eventId, {String? newTitle}) async {
+    final response = await ParseCloudFunction('duplicateEvent').execute(
+      parameters: {
+        'eventId': eventId,
+        'newTitle': ?newTitle,
+      },
+    );
+    if (!response.success) {
+      throw Exception(response.error?.message ?? 'Erro ao duplicar evento.');
+    }
+    if (response.result is Map && response.result['eventId'] != null) {
+      return response.result['eventId'].toString();
+    }
+    return '';
+  }
+
+  /// Busca funil de conversão, engajamento por enigma e faturamento estimado do evento.
+  Future<Map<String, dynamic>> fetchEventAnalytics(String eventId) async {
+    final response = await ParseCloudFunction('getCreatorEventAnalytics').execute(
+      parameters: {'eventId': eventId},
+    );
+    if (!response.success || response.result is! Map) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao carregar analytics do evento.',
+      );
+    }
+    return Map<String, dynamic>.from(response.result as Map);
+  }
+
+  /// Busca resumo multi-tenant, taxa de comissão e estimativa de receita do criador.
+  Future<Map<String, dynamic>> fetchCreatorProfileSummary() async {
+    final response = await ParseCloudFunction('getCreatorProfileSummary').execute();
+    if (!response.success || response.result is! Map) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao carregar resumo do tenant.',
+      );
+    }
+    return Map<String, dynamic>.from(response.result as Map);
+  }
+
+  /// Reenvia uma expedição editada para revisão da equipe de moderação.
+  Future<void> resubmitEventForReview(String eventId, {String? notes}) async {
+    final response = await ParseCloudFunction('resubmitEventForReview').execute(
+      parameters: {
+        'eventId': eventId,
+        'notes': ?notes,
+      },
+    );
+    if (!response.success) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao reenviar para moderação.',
+      );
+    }
+  }
+}

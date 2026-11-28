@@ -31,13 +31,44 @@ Parse.Cloud.define("getHomeScreenData", async (request) => {
     const Event = Parse.Object.extend("Event");
     const eventQuery = new Parse.Query(Event);
     eventQuery.equalTo("status", "open");
+    eventQuery.notContainedIn("moderationStatus", ["rejected", "suspended"]);
     const events = await eventQuery.find({ useMasterKey: true });
+
+    const creatorIds = Array.from(
+      new Set(
+        events
+          .map(e => e.get("creatorId") || e.get("ownerId"))
+          .filter(Boolean)
+      )
+    );
+    const creatorsById = {};
+    if (creatorIds.length > 0) {
+      try {
+        const creatorQuery = new Parse.Query(Parse.User);
+        creatorQuery.containedIn("objectId", creatorIds);
+        creatorQuery.limit(creatorIds.length);
+        const creators = await creatorQuery.find({ useMasterKey: true });
+        for (const c of creators) {
+          creatorsById[c.id] = c;
+        }
+      } catch (_) {}
+    }
 
     const formattedEvents = events.map(e => {
       const json = e.toJSON();
       json.id = e.id;
       if (json.startDate && json.startDate.iso) {
         json.startDate = json.startDate.iso;
+      }
+      const cid = e.get("creatorId") || e.get("ownerId");
+      const creatorObj = cid ? creatorsById[cid] : null;
+      if (creatorObj) {
+        if (!json.creatorName) {
+          json.creatorName = creatorObj.get("tenantName") || creatorObj.get("name") || creatorObj.get("username");
+        }
+        if (!json.creatorInstagram) {
+          json.creatorInstagram = creatorObj.get("creatorInstagram") || creatorObj.get("instagram") || null;
+        }
       }
       return json;
     });
@@ -337,6 +368,7 @@ Parse.Cloud.define("getSafeEventEnigmas", async (request) => {
       json.objectId = e.id;
       // Blindagem de Payload SecOps: NUNCA envia resposta nem coordenadas exatas
       delete json.code;
+      delete json.acceptedAnswers;
       delete json.compassCoords;
       return json;
     });
@@ -356,17 +388,43 @@ Parse.Cloud.define("getEnigmaHints", async (request) => {
     const eventProgress = userEvents[eventId] || {};
     const hintsPurchased = eventProgress.hintsPurchased || [];
 
+    const Enigma = Parse.Object.extend("Enigma");
+    let linkedIds = [];
+    try {
+      const enigmaObj = await new Parse.Query(Enigma).get(enigmaId, { useMasterKey: true });
+      linkedIds = enigmaObj ? (enigmaObj.get("linkedHints") || []) : [];
+    } catch (_) {}
+
     const Hint = Parse.Object.extend("Hint");
-    const query = new Parse.Query(Hint);
-    query.equalTo("linkedEnigmaId", enigmaId);
-    const results = await query.find({ useMasterKey: true });
+    const qByEnigma = new Parse.Query(Hint);
+    qByEnigma.equalTo("linkedEnigmaId", enigmaId);
+
+    let results = [];
+    if (Array.isArray(linkedIds) && linkedIds.length > 0) {
+      const qByIds = new Parse.Query(Hint);
+      qByIds.containedIn("objectId", linkedIds);
+      results = await Parse.Query.or(qByEnigma, qByIds).find({ useMasterKey: true });
+    } else {
+      results = await qByEnigma.find({ useMasterKey: true });
+    }
+
+    results.sort((a, b) => {
+      const orderDiff = (a.get("order") ?? 9999) - (b.get("order") ?? 9999);
+      if (orderDiff !== 0) return orderDiff;
+      const tA = a.createdAt ? a.createdAt.getTime() : 0;
+      const tB = b.createdAt ? b.createdAt.getTime() : 0;
+      return tA - tB;
+    });
 
     return results.map(h => {
       const json = h.toJSON();
       json.id = h.id;
       json.objectId = h.id;
-      const isPurchased = hintsPurchased.includes(h.id);
-      const price = h.get("price") || 0;
+      const isPurchased = hintsPurchased.includes(h.id) || hintsPurchased.includes(enigmaId);
+      const price = parseMoney(h.get("price"));
+      json.isPurchased = isPurchased;
+      json.order = h.get("order") ?? 1;
+      json.price = price;
       // SecOps Zero Trust: se nao foi comprada e tem custo, oculta o segredo
       if (!isPurchased && price > 0) {
         json.data = null;
@@ -457,6 +515,21 @@ Parse.Cloud.define("getEventData", async (request) => {
       eventJson.startDate = eventJson.startDate.iso;
     }
 
+    const creatorId = event.get("creatorId") || event.get("ownerId");
+    if (creatorId && (!eventJson.creatorInstagram || !eventJson.creatorName)) {
+      try {
+        const creatorObj = await new Parse.Query(Parse.User).get(creatorId, { useMasterKey: true });
+        if (creatorObj) {
+          if (!eventJson.creatorName) {
+            eventJson.creatorName = creatorObj.get("tenantName") || creatorObj.get("name") || creatorObj.get("username");
+          }
+          if (!eventJson.creatorInstagram) {
+            eventJson.creatorInstagram = creatorObj.get("creatorInstagram") || creatorObj.get("instagram") || null;
+          }
+        }
+      } catch (_) {}
+    }
+
     const eventType = event.get("eventType") || 'classic';
 
     // Fetch phases for event
@@ -481,8 +554,9 @@ Parse.Cloud.define("getEventData", async (request) => {
       json.id = e.id;
       
       // Blindagem de Payload
-      delete json.code; 
-      delete json.compassCoords; 
+      delete json.code;
+      delete json.acceptedAnswers;
+      delete json.compassCoords;
       delete json.createdAt;
       delete json.updatedAt;
 
@@ -525,8 +599,9 @@ Parse.Cloud.define("getSafeEnigmaData", async (request) => {
     const safePayload = enigma.toJSON();
     safePayload.id = enigma.id;
 
-    delete safePayload.code; 
-    delete safePayload.compassCoords; 
+    delete safePayload.code;
+    delete safePayload.acceptedAnswers;
+    delete safePayload.compassCoords;
     delete safePayload.createdAt;
     delete safePayload.updatedAt;
 
@@ -535,6 +610,17 @@ Parse.Cloud.define("getSafeEnigmaData", async (request) => {
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao buscar enigma seguro: " + error.message);
   }
 });
+
+function normalizeAnswer(str) {
+  if (str === undefined || str === null) return "";
+  return String(str)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
 
 function getLeagueByXP(xp) {
   if (xp >= 6001) return 'Lenda';
@@ -545,7 +631,7 @@ function getLeagueByXP(xp) {
 }
 
 Parse.Cloud.define("handleEnigmaAction", async (request) => {
-  const { action, eventId, phaseOrder, enigmaId, answer, code, toolType } = request.params;
+  const { action, eventId, phaseOrder, enigmaId, answer, code, toolType, hintId } = request.params;
   const user = request.user;
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "User not authenticated.");
   if (!action) throw new Parse.Error(Parse.Error.INVALID_QUERY, "action is required.");
@@ -609,20 +695,37 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
       const enigma = await query.get(enigmaId, { useMasterKey: true });
 
       if (enigma) {
-        let linkedHints = enigma.get("linkedHints") || [];
-        canBuyHint = linkedHints.length > 0 && !hintsPurchased.includes(enigmaId);
+        const linkedIds = enigma.get("linkedHints") || [];
+        const Hint = Parse.Object.extend("Hint");
+        const qByEnigma = new Parse.Query(Hint);
+        qByEnigma.equalTo("linkedEnigmaId", enigmaId);
+        let hintObjs = [];
+        if (Array.isArray(linkedIds) && linkedIds.length > 0) {
+          const qByIds = new Parse.Query(Hint);
+          qByIds.containedIn("objectId", linkedIds);
+          hintObjs = await Parse.Query.or(qByEnigma, qByIds).find({ useMasterKey: true });
+        } else {
+          hintObjs = await qByEnigma.find({ useMasterKey: true });
+        }
+        hintObjs.sort((a, b) => (a.get("order") ?? 9999) - (b.get("order") ?? 9999));
 
-        if (hintsPurchased.includes(enigmaId) && linkedHints.length > 0) {
+        const unlockedHints = hintObjs.filter(
+          (h) => hintsPurchased.includes(h.id) || hintsPurchased.includes(enigmaId) || parseMoney(h.get("price")) <= 0
+        );
+        canBuyHint = hintObjs.some(
+          (h) => !hintsPurchased.includes(h.id) && !hintsPurchased.includes(enigmaId)
+        );
+
+        if (unlockedHints.length > 0) {
           isHintVisible = true;
-          const Hint = Parse.Object.extend("Hint");
-          const hintQuery = new Parse.Query(Hint);
-          const hintObj = await hintQuery.get(linkedHints[0], { useMasterKey: true });
-          if (hintObj) {
-            hintData = {
-              type: hintObj.get("type"),
-              data: hintObj.get("data")
-            };
-          }
+          const latestHint = unlockedHints[unlockedHints.length - 1];
+          hintData = {
+            id: latestHint.id,
+            order: latestHint.get("order") ?? 1,
+            title: latestHint.get("title") || "Dica",
+            type: latestHint.get("type"),
+            data: latestHint.get("data")
+          };
         }
 
         let toolTimes = eventProgress.toolTimes || {};
@@ -641,11 +744,12 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
           await user.save(null, { useMasterKey: true });
         }
 
-        hasCompass = toolsPurchased.includes("compass");
+        const hasAr = toolsPurchased.includes("ar") || toolsPurchased.includes("compass");
+        hasCompass = hasAr;
         hasMap = toolsPurchased.includes("map");
         hasRadar = toolsPurchased.includes("radar");
 
-        let compassStr = enigma.get("compassCoords");
+        let compassStr = enigma.get("arCoords") || enigma.get("compassCoords");
         if (compassStr) {
           let parts = compassStr.split(",");
           if (parts.length === 2) {
@@ -680,61 +784,112 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
         hintData: hintData,
         canBuyHint: canBuyHint,
         isBlocked: isBlocked,
+        wrongAttempts: (eventProgress.wrongAttempts || {})[enigmaId] || 0,
+        hasAr: hasCompass,
         hasCompass: hasCompass,
         hasMap: hasMap,
         hasRadar: hasRadar,
+        arEnabled: enigma ? (enigma.get("hasAr") === true || enigma.get("hasCompass") === true) : false,
+        radarEnabled: enigma ? (enigma.get("hasRadar") === true) : false,
+        mapEnabled: enigma ? (enigma.get("hasMap") === true) : false,
         destinationLocation: destinationLocation,
         enableToolTimer: enigma ? (enigma.get("enableToolTimer") !== false) : true,
         enableFakeTargets: enigma ? (enigma.get("enableFakeTargets") !== false) : true,
         compassDuration: 900,
-        compassRemainingSeconds: hasCompass ? (eventProgress.toolTimes?.['compass'] || 900) : 0,
+        arRemainingSeconds: hasCompass ? (eventProgress.toolTimes?.['ar'] ?? eventProgress.toolTimes?.['compass'] ?? 900) : 0,
+        compassRemainingSeconds: hasCompass ? (eventProgress.toolTimes?.['ar'] ?? eventProgress.toolTimes?.['compass'] ?? 900) : 0,
         radarRemainingSeconds: hasRadar ? (eventProgress.toolTimes?.['radar'] || 900) : 0,
         mapRemainingSeconds: hasMap ? (eventProgress.toolTimes?.['map'] || 900) : 0,
         toolTimes: eventProgress.toolTimes || {},
-        compassPrice: enigma ? (enigma.get("compassPrice") || 15.0) : 15.0,
-        radarPrice: enigma ? (enigma.get("radarPrice") || 10.0) : 10.0
+        arPrice: enigma ? (enigma.get("arPrice") ?? enigma.get("compassPrice") ?? 15.0) : 15.0,
+        compassPrice: enigma ? (enigma.get("arPrice") ?? enigma.get("compassPrice") ?? 15.0) : 15.0,
+        mapPrice: enigma ? (enigma.get("mapPrice") ?? 4.99) : 4.99,
+        radarPrice: enigma ? (enigma.get("radarPrice") ?? 2.99) : 2.99
       };
     } else if (action === 'purchaseHint') {
-      const pOrder = phaseOrder || eventProgress.currentPhase || 1;
-      const cost = pOrder * 5.0; 
-
-      if (balance < cost) {
-        throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Saldo insuficiente para comprar a dica.");
-      }
-
       const Enigma = Parse.Object.extend("Enigma");
       const query = new Parse.Query(Enigma);
       const enigma = await query.get(enigmaId, { useMasterKey: true });
 
-      let linkedHints = enigma ? (enigma.get("linkedHints") || []) : [];
-      if (linkedHints.length === 0) {
+      const linkedIds = enigma ? (enigma.get("linkedHints") || []) : [];
+      const Hint = Parse.Object.extend("Hint");
+      const qByEnigma = new Parse.Query(Hint);
+      qByEnigma.equalTo("linkedEnigmaId", enigmaId);
+
+      let allHints = [];
+      if (Array.isArray(linkedIds) && linkedIds.length > 0) {
+        const qByIds = new Parse.Query(Hint);
+        qByIds.containedIn("objectId", linkedIds);
+        allHints = await Parse.Query.or(qByEnigma, qByIds).find({ useMasterKey: true });
+      } else {
+        allHints = await qByEnigma.find({ useMasterKey: true });
+      }
+
+      if (allHints.length === 0) {
         throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Não há dicas disponíveis para este enigma.");
       }
 
-      const Hint = Parse.Object.extend("Hint");
-      const hintQuery = new Parse.Query(Hint);
-      const randomIndex = Math.floor(Math.random() * linkedHints.length);
-      const randomHintId = linkedHints[randomIndex];
-      const hintObj = await hintQuery.get(randomHintId, { useMasterKey: true });
+      allHints.sort((a, b) => {
+        const orderDiff = (a.get("order") ?? 9999) - (b.get("order") ?? 9999);
+        if (orderDiff !== 0) return orderDiff;
+        const tA = a.createdAt ? a.createdAt.getTime() : 0;
+        const tB = b.createdAt ? b.createdAt.getTime() : 0;
+        return tA - tB;
+      });
+
+      let hintObj = null;
+      if (hintId) {
+        hintObj = allHints.find((h) => h.id === hintId) || null;
+      } else {
+        hintObj = allHints.find((h) => !hintsPurchased.includes(h.id)) || allHints[0];
+      }
 
       if (!hintObj) {
         throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Dica não encontrada.");
       }
 
-      user.set("balance", Number((balance - cost).toFixed(2)));
+      const alreadyOwned = hintsPurchased.includes(hintObj.id) || hintsPurchased.includes(enigmaId);
+      const rawHintPrice = hintObj.get("price");
+      const pOrder = phaseOrder || eventProgress.currentPhase || 1;
+      const cost = alreadyOwned
+        ? 0.0
+        : (rawHintPrice !== undefined && rawHintPrice !== null ? parseMoney(rawHintPrice) : pOrder * 5.0);
+
+      if (cost > 0 && balance < cost) {
+        throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Saldo insuficiente para comprar a dica.");
+      }
+
+      if (cost > 0) {
+        user.set("balance", Number((balance - cost).toFixed(2)));
+        try {
+          const Transaction = Parse.Object.extend("Transaction");
+          const tx = new Transaction();
+          tx.set("type", "hint");
+          tx.set("amount", cost);
+          tx.set("description", `Dica: ${hintObj.get("title") || enigma.get("title") || "Enigma"}`);
+          tx.set("status", "completed");
+          tx.set("user", user);
+          await tx.save(null, { useMasterKey: true });
+        } catch (_) {}
+      }
 
       const hint = {
+        id: hintObj.id,
+        order: hintObj.get("order") ?? 1,
+        title: hintObj.get("title") || "Dica",
         type: hintObj.get("type"),
         data: hintObj.get("data")
       };
 
-      hintsPurchased.push(enigmaId);
+      if (!hintsPurchased.includes(hintObj.id)) {
+        hintsPurchased.push(hintObj.id);
+      }
       eventProgress.hintsPurchased = hintsPurchased;
       userEvents[eventId] = eventProgress;
       user.set("events", userEvents);
       await user.save(null, { useMasterKey: true });
 
-      return { success: true, hint: hint, message: "Dica comprada com sucesso." };
+      return { success: true, hintId: hintObj.id, hint: hint, message: cost > 0 ? "Dica comprada com sucesso." : "Dica gratuita desbloqueada!" };
 
     } else if (action === 'consumeTool') {
       if (!toolType) throw new Parse.Error(Parse.Error.INVALID_QUERY, "toolType is required.");
@@ -796,23 +951,36 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
       };
 
     } else if (action === 'purchaseTool') {
-      let enigma = null;
-      if (enigmaId) {
-        const Enigma = Parse.Object.extend("Enigma");
-        const query = new Parse.Query(Enigma);
-        enigma = await query.get(enigmaId, { useMasterKey: true });
+      if (toolType === 'compass') {
+        throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "A Bússola foi descontinuada. Utilize a Realidade Aumentada.");
+      }
+      if (!enigmaId) {
+        throw new Parse.Error(Parse.Error.INVALID_QUERY, "enigmaId é obrigatório para adquirir ferramenta.");
       }
 
+      const Enigma = Parse.Object.extend("Enigma");
+      const query = new Parse.Query(Enigma);
+      const enigma = await query.get(enigmaId, { useMasterKey: true });
+
       let cost = 0;
-      if (toolType === 'map') cost = enigma ? (enigma.get("mapPrice") || 20.0) : 20.0;
-      else if (toolType === 'compass') {
-         cost = enigma ? (enigma.get("compassPrice") || 15.0) : 15.0;
+      if (toolType === 'map') {
+        if (enigma.get("hasMap") !== true) {
+          throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Mapa não habilitado pelo criador para este enigma.");
+        }
+        cost = parseMoney(enigma.get("mapPrice")) || 4.99;
+      } else if (toolType === 'ar') {
+        if (enigma.get("hasAr") !== true && enigma.get("hasCompass") !== true) {
+          throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Realidade Aumentada não habilitada pelo criador para este enigma.");
+        }
+        cost = parseMoney(enigma.get("arPrice")) || parseMoney(enigma.get("compassPrice")) || 15.0;
       } else if (toolType === 'radar') {
-         cost = enigma ? (enigma.get("radarPrice") || 10.0) : 10.0;
-      } else if (toolType === 'anti_decoy') {
-         cost = 4.0;
+        if (enigma.get("hasRadar") !== true) {
+          throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Radar não habilitado pelo criador para este enigma.");
+        }
+        cost = parseMoney(enigma.get("radarPrice")) || 2.99;
+      } else {
+        throw new Parse.Error(Parse.Error.INVALID_QUERY, "Tipo de ferramenta inválido.");
       }
-      else throw new Parse.Error(Parse.Error.INVALID_QUERY, "Invalid tool type.");
 
       if (balance < cost) {
         throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Saldo insuficiente para comprar a ferramenta.");
@@ -904,13 +1072,18 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
       }
 
       const rawEnigmaCode = enigma.get("code");
-      const enigmaCode = String(rawEnigmaCode !== undefined && rawEnigmaCode !== null ? rawEnigmaCode : "").trim().toUpperCase();
-      const userGuess = String(guess !== undefined && guess !== null ? guess : "").trim().toUpperCase();
+      const enigmaCode = normalizeAnswer(rawEnigmaCode);
+      const rawAccepted = Array.isArray(enigma.get("acceptedAnswers")) ? enigma.get("acceptedAnswers") : [];
+      const acceptedNormalized = [enigmaCode, ...rawAccepted.map(normalizeAnswer)].filter(Boolean);
+      const userGuess = normalizeAnswer(guess);
 
-      if (enigmaCode.length > 0 && enigmaCode === userGuess) {
+      if (userGuess.length > 0 && acceptedNormalized.includes(userGuess)) {
         if (typeof rawEnigmaCode !== 'string') {
-          enigma.set("code", enigmaCode);
-          await enigma.save(null, { useMasterKey: true });
+          enigma.set("code", String(rawEnigmaCode !== undefined && rawEnigmaCode !== null ? rawEnigmaCode : "").trim().toUpperCase());
+        }
+        if (eventProgress.wrongAttempts && eventProgress.wrongAttempts[enigmaId]) {
+          delete eventProgress.wrongAttempts[enigmaId];
+          userEvents[eventId] = eventProgress;
         }
         const Event = Parse.Object.extend("Event");
         const eventQuery = new Parse.Query(Event);
@@ -931,6 +1104,7 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
 
           enigma.set("status", "closed");
           enigma.set("closedAt", new Date());
+          enigma.increment("solveCount");
           await enigma.save(null, { useMasterKey: true });
 
           let solvedEnigmas = eventProgress.solvedEnigmas || [];
@@ -969,6 +1143,11 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
           // ===================================================================
           // MODALIDADE CLASSIC
           // ===================================================================
+          try {
+            enigma.increment("solveCount");
+            await enigma.save(null, { useMasterKey: true });
+          } catch (_) {}
+
           const Phase = Parse.Object.extend("Phase");
           const phaseQuery = new Parse.Query(Phase);
           phaseQuery.equalTo("event", eventObj);
@@ -1006,6 +1185,7 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
             const nextEnigmaSafe = nextEnigmaObj.toJSON();
             nextEnigmaSafe.id = nextEnigmaObj.id;
             delete nextEnigmaSafe.code;
+            delete nextEnigmaSafe.acceptedAnswers;
             delete nextEnigmaSafe.compassCoords;
             delete nextEnigmaSafe.createdAt;
             delete nextEnigmaSafe.updatedAt;
@@ -1149,7 +1329,31 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
           }
         }
       } else {
-        const cooldownTime = now + (3 * 60 * 1000); 
+        try {
+          enigma.increment("wrongAttemptsTotal");
+          await enigma.save(null, { useMasterKey: true });
+        } catch (_) {}
+
+        eventProgress.wrongAttempts = eventProgress.wrongAttempts || {};
+        const nextCount = (Number(eventProgress.wrongAttempts[enigmaId]) || 0) + 1;
+
+        if (nextCount < 3) {
+          eventProgress.wrongAttempts[enigmaId] = nextCount;
+          userEvents[eventId] = eventProgress;
+          user.set("events", userEvents);
+          await user.save(null, { useMasterKey: true });
+          const remaining = 3 - nextCount;
+
+          return {
+            success: false,
+            attemptsUsed: nextCount,
+            attemptsRemaining: remaining,
+            message: `Resposta incorreta. Você ainda tem ${remaining} ${remaining === 1 ? 'tentativa' : 'tentativas'} antes da pausa de 3 min.`
+          };
+        }
+
+        const cooldownTime = now + (3 * 60 * 1000);
+        eventProgress.wrongAttempts[enigmaId] = 0;
         eventProgress.cooldownUntil = cooldownTime;
         userEvents[eventId] = eventProgress;
         user.set("events", userEvents);
@@ -1157,7 +1361,9 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
 
         return {
           success: false,
-          message: "Código Incorreto. Você recebeu uma penalidade.",
+          attemptsUsed: 3,
+          attemptsRemaining: 0,
+          message: "3 tentativas incorretas! Você recebeu uma penalidade de 3 minutos.",
           cooldownUntil: cooldownTime,
           cooldownUntilIso: new Date(cooldownTime).toISOString()
         };
@@ -1171,12 +1377,24 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
 
 Parse.Cloud.afterFind("Enigma", (request) => {
   const user = request.user;
-  const isAdmin = user && (user.get("isAdmin") === true || user.get("role") === "admin" || user.get("role") === "creator");
+  const role = user ? (user.get("role") || "").toLowerCase() : "";
+  const isPlatformAdmin = user && (user.get("isAdmin") === true || role === "admin" || role === "administrador");
+  const isCreator = role === "creator";
+  const userTenant = user ? (user.get("tenantId") || user.id) : "";
 
-  if (!request.master && !isAdmin && request.objects) {
+  if (!request.master && !isPlatformAdmin && request.objects) {
     request.objects.forEach((enigma) => {
-      enigma.unset("code");
-      enigma.unset("compassCoords");
+      const owns = isCreator && (
+        enigma.get("creatorId") === user.id ||
+        enigma.get("ownerId") === user.id ||
+        (enigma.get("tenantId") && enigma.get("tenantId") === userTenant) ||
+        (!enigma.get("creatorId") && !enigma.get("ownerId") && !enigma.get("tenantId"))
+      );
+      if (!owns) {
+        enigma.unset("code");
+        enigma.unset("acceptedAnswers");
+        enigma.unset("compassCoords");
+      }
     });
   }
   return request.objects;

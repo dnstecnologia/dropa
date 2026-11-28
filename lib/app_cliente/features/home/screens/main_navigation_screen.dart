@@ -8,6 +8,9 @@ import 'package:oenigma/core/models/user_wallet_model.dart';
 import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/app_cliente/features/event/providers/event_repository_provider.dart';
+import 'package:oenigma/app_cliente/features/event/screens/event_details_screen.dart';
+import 'package:oenigma/app_cliente/features/home/providers/deep_link_provider.dart';
 import 'package:oenigma/app_cliente/features/home/providers/home_events_provider.dart';
 import 'package:oenigma/app_cliente/features/home/screens/home_screen.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/login_screen.dart';
@@ -25,6 +28,52 @@ class MainNavigationScreen extends ConsumerStatefulWidget {
 
 class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   int _selectedIndex = 0;
+  String? _handledDeepLinkId;
+
+  Future<void> _openDeepLinkedEvent(
+    String eventId,
+    List<EventModel> loadedEvents,
+    Map<String, dynamic> playerData,
+  ) async {
+    ref.read(deepLinkEventIdProvider.notifier).clear();
+
+    EventModel? target;
+    for (final e in loadedEvents) {
+      if (e.id == eventId) {
+        target = e;
+        break;
+      }
+    }
+
+    if (target == null) {
+      try {
+        target = await ref.read(eventRepositoryProvider).getFullEventDetails(eventId);
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    if (target == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Expedição do convite não encontrada ou indisponível.',
+            style: GoogleFonts.inter(color: Colors.white),
+          ),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+      return;
+    }
+
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EventDetailsScreen(
+          event: target!,
+          playerData: playerData,
+        ),
+      ),
+    );
+  }
 
   void _onItemTapped(int index) {
     if (_selectedIndex != index) {
@@ -154,6 +203,16 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
               ? Map<String, dynamic>.from(data['playerData'])
               : {};
           final List<dynamic> allPlayers = data['allPlayers'] ?? [];
+
+          final pendingDeepLink = ref.watch(deepLinkEventIdProvider);
+          if (pendingDeepLink != null && pendingDeepLink != _handledDeepLinkId) {
+            _handledDeepLinkId = pendingDeepLink;
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) {
+                _openDeepLinkedEvent(pendingDeepLink, events, playerData);
+              }
+            });
+          }
 
           final bool isGuest = walletData.objectId == "visitante";
 

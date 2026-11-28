@@ -491,6 +491,11 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                             // 3. Título do Evento & Localização
                             _buildTitleAndLocationRow(isObjeto),
 
+                            const SizedBox(height: 10),
+
+                            // 3.5 Chips explicativos ("Como funciona este evento")
+                            _buildHowToPlayStrip(),
+
                             const SizedBox(height: 14),
 
                             // 4. Barra de Estatísticas Compacta (4 métricas lado a lado)
@@ -1027,6 +1032,65 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             ],
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _buildHowToPlayStrip() {
+    final event = _currentEvent;
+    final isClassic = event.eventType == 'classic';
+    final creator = (event.creatorName ?? '').trim();
+
+    Widget infoChip(FaIconData icon, String text, Color accent) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        decoration: BoxDecoration(
+          color: const Color(0xFF131D24),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FaIcon(icon, size: 10, color: accent),
+            const SizedBox(width: 6),
+            Text(
+              text,
+              style: GoogleFonts.inter(
+                color: Colors.white70,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Wrap(
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        infoChip(
+          isClassic ? FontAwesomeIcons.trophy : FontAwesomeIcons.boxOpen,
+          isClassic
+              ? 'Corrida por fases (1º leva tudo)'
+              : 'Baús livres (achou, ganhou)',
+          AppColors.amareloVale,
+        ),
+        infoChip(
+          FontAwesomeIcons.ticket,
+          event.price <= 0
+              ? 'Entrada gratuita'
+              : 'Inscrição: R\$ ${event.price.toStringAsFixed(2).replaceAll('.', ',')}',
+          AppColors.verdeVale,
+        ),
+        if (creator.isNotEmpty)
+          infoChip(
+            FontAwesomeIcons.compassDrafting,
+            'Por $creator',
+            Colors.white60,
+          ),
       ],
     );
   }

@@ -604,6 +604,14 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           _buildHunterMetricsGrid(balance, eventosJogados, eventosVencidos, xp),
                           const SizedBox(height: 18),
 
+                          // 2.5 Conquistas & Medalhas Desbloqueáveis (Com explicação ao tocar)
+                          _buildAchievementsGrid(
+                            xp: xp,
+                            eventosJogados: eventosJogados,
+                            eventosVencidos: eventosVencidos,
+                          ),
+                          const SizedBox(height: 18),
+
                           // 3. Card de Indicação & Convite de Amigos (Viral Loop Gamificado)
                           _buildReferralCard(user),
                           const SizedBox(height: 18),
@@ -933,6 +941,200 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
               ],
             ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // 2.5 GRADE DE CONQUISTAS & MEDALHAS (EXPLICA O QUE FALTA PARA DESBLOQUEAR)
+  // =========================================================================
+  Widget _buildAchievementsGrid({
+    required int xp,
+    required int eventosJogados,
+    required int eventosVencidos,
+  }) {
+    final badges = <({
+      String title,
+      String rule,
+      FaIconData icon,
+      bool unlocked,
+      Color accent,
+    })>[
+      (
+        title: '1ª Caçada',
+        rule: 'Entre em 1 expedição (atual: $eventosJogados/1).',
+        icon: FontAwesomeIcons.compass,
+        unlocked: eventosJogados >= 1,
+        accent: AppColors.verdeVale,
+      ),
+      (
+        title: 'Explorador',
+        rule: 'Participe de 3 eventos (atual: $eventosJogados/3).',
+        icon: FontAwesomeIcons.mapLocationDot,
+        unlocked: eventosJogados >= 3,
+        accent: AppColors.verdeVale,
+      ),
+      (
+        title: 'Liga Prata',
+        rule: 'Alcance 501 XP jogando enigmas (atual: $xp/501 XP).',
+        icon: FontAwesomeIcons.medal,
+        unlocked: xp >= 501,
+        accent: const Color(0xFF00A4B4),
+      ),
+      (
+        title: 'Liga Ouro',
+        rule: 'Alcance 1.501 XP em desafios (atual: $xp/1501 XP).',
+        icon: FontAwesomeIcons.award,
+        unlocked: xp >= 1501,
+        accent: AppColors.amareloVale,
+      ),
+      (
+        title: '1º Lugar',
+        rule: 'Vença 1 evento em 1º lugar (atual: $eventosVencidos/1).',
+        icon: FontAwesomeIcons.trophy,
+        unlocked: eventosVencidos >= 1,
+        accent: AppColors.amareloVale,
+      ),
+      (
+        title: 'Lenda Vale',
+        rule: 'Alcance 6.001 XP acumulados (atual: $xp/6001 XP).',
+        icon: FontAwesomeIcons.crown,
+        unlocked: xp >= 6001,
+        accent: AppColors.amareloVale,
+      ),
+    ];
+
+    final unlockedCount = badges.where((b) => b.unlocked).length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF131D24),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: Colors.white.withValues(alpha: 0.08),
+          width: 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  const FaIcon(
+                    FontAwesomeIcons.trophy,
+                    color: AppColors.amareloVale,
+                    size: 13,
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    'CONQUISTAS',
+                    style: GoogleFonts.cinzel(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                '$unlockedCount/${badges.length} • Toque para ver regra',
+                style: GoogleFonts.inter(
+                  color: AppColors.cinzaMedio,
+                  fontSize: 10.5,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          GridView.builder(
+            itemCount: badges.length,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8,
+              childAspectRatio: 1.05,
+            ),
+            itemBuilder: (context, idx) {
+              final b = badges[idx];
+              return GestureDetector(
+                onTap: () {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(
+                        b.unlocked
+                            ? '✓ Conquista "${b.title}" desbloqueada! (${b.rule})'
+                            : 'Para desbloquear "${b.title}": ${b.rule}',
+                      ),
+                      backgroundColor:
+                          b.unlocked ? AppColors.verdeVale : const Color(0xFF1E3A45),
+                      behavior: SnackBarBehavior.floating,
+                    ),
+                  );
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: b.unlocked
+                        ? b.accent.withValues(alpha: 0.14)
+                        : const Color(0xFF0F171B),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: b.unlocked
+                          ? b.accent.withValues(alpha: 0.6)
+                          : Colors.white.withValues(alpha: 0.08),
+                      width: 1,
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          FaIcon(
+                            b.icon,
+                            size: 20,
+                            color: b.unlocked ? b.accent : Colors.white24,
+                          ),
+                          if (!b.unlocked)
+                            const Positioned(
+                              right: -6,
+                              bottom: -4,
+                              child: FaIcon(
+                                FontAwesomeIcons.lock,
+                                size: 9,
+                                color: AppColors.cinzaMedio,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        b.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: GoogleFonts.inter(
+                          color: b.unlocked ? Colors.white : AppColors.cinzaMedio,
+                          fontSize: 10.5,
+                          fontWeight:
+                              b.unlocked ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

@@ -103,6 +103,13 @@ class AuthRepository {
     }
   }
 
+  bool isPlatformAdmin(ParseUser? user) {
+    if (user == null) return false;
+    final isAdmin = user.get<bool>('isAdmin') ?? false;
+    final role = (user.get<String>('role') ?? 'player').toLowerCase();
+    return isAdmin || role == 'admin' || role == 'administrador';
+  }
+
   Future<String?> signInAdminWithEmailAndPassword(
     String email,
     String password,
@@ -112,16 +119,13 @@ class AuthRepository {
       final response = await user.login();
       if (response.success && response.result is ParseUser) {
         final ParseUser loggedUser = response.result as ParseUser;
-        final isAdmin = loggedUser.get<bool>('isAdmin') ?? false;
-        final role = loggedUser.get<String>('role') ?? 'player';
-
-        if (role == 'admin' || role == 'creator' || isAdmin) {
+        if (isPlatformAdmin(loggedUser)) {
           _currentUser = loggedUser;
           _authStateController.add(_currentUser);
           return null;
         } else {
           await loggedUser.logout();
-          return "Acesso negado. Esta conta não possui privilégios de administrador.";
+          return 'Acesso restrito ao Backoffice da equipe interna. Criadores devem acessar pelo Studio Creator Mobile.';
         }
       } else {
         return response.error?.message ?? "Ocorreu um erro desconhecido.";

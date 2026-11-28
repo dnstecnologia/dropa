@@ -375,4 +375,83 @@ class AdminRepository {
   Future<void> deleteHint(String hintId) async {
     await callFunction('deleteHint', {'hintId': hintId});
   }
+
+  // ===========================================================================
+  // GOVERNANÇA BACKOFFICE: MODERAÇÃO DE EVENTOS & MULTI-TENANCY
+  // ===========================================================================
+
+  Future<List<Map<String, dynamic>>> listEventsForModeration() async {
+    final res = await callFunction('listEventsForModeration');
+    if (res.result is Map && res.result['events'] is List) {
+      return (res.result['events'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    }
+    return [];
+  }
+
+  Future<Map<String, dynamic>> inspectEventForModeration(String eventId) async {
+    final res = await callFunction(
+      'inspectEventForModeration',
+      {'eventId': eventId},
+    );
+    if (res.result is Map) {
+      return Map<String, dynamic>.from(res.result as Map);
+    }
+    return {};
+  }
+
+  Future<void> moderateEvent({
+    required String eventId,
+    required String moderationStatus,
+    String? moderationNotes,
+    String? newStatus,
+  }) async {
+    await callFunction('moderateEvent', {
+      'eventId': eventId,
+      'moderationStatus': moderationStatus,
+      'moderationNotes': ?moderationNotes,
+      'newStatus': ?newStatus,
+    });
+  }
+
+  Future<void> deleteEventAdmin(String eventId) async {
+    await callFunction('deleteEvent', {'eventId': eventId});
+  }
+
+  Future<List<Map<String, dynamic>>> listTenants() async {
+    final res = await callFunction('listTenants');
+    if (res.result is Map && res.result['tenants'] is List) {
+      return (res.result['tenants'] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+    }
+    return [];
+  }
+
+  Future<void> updateTenantConfig({
+    String? userId,
+    String? email,
+    String? tenantId,
+    String? tenantName,
+    String? tenantStatus,
+    double? commissionRate,
+    int? maxActiveEvents,
+    String? tenantNotes,
+    String? role,
+    bool pauseEventsOnSuspend = true,
+  }) async {
+    await callFunction('updateTenantConfig', {
+      'userId': ?userId,
+      'email': ?email,
+      'tenantId': ?tenantId,
+      'tenantName': ?tenantName,
+      'tenantStatus': ?tenantStatus,
+      'commissionRate': ?commissionRate,
+      'maxActiveEvents': ?maxActiveEvents,
+      'tenantNotes': ?tenantNotes,
+      'role': ?role,
+      'pauseEventsOnSuspend': pauseEventsOnSuspend,
+    });
+  }
 }

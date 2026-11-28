@@ -24,11 +24,14 @@ class EnigmaModel {
   final String difficulty;
   final String? phaseId;
 
+  final bool hasAr;
   final bool hasCompass;
   final bool hasMap;
   final bool hasRadar;
+  final double arPrice;
   final double mapPrice;
   final double radarPrice;
+  final String arCoords;
   final String compassCoords;
   final String mapCoords;
   final String radarCoords;
@@ -57,11 +60,14 @@ class EnigmaModel {
     this.icon = 'skull',
     this.difficulty = 'MÉDIA',
     this.phaseId,
+    this.hasAr = false,
     this.hasCompass = false,
     this.hasMap = false,
     this.hasRadar = false,
+    this.arPrice = 15.0,
     this.mapPrice = 4.99,
     this.radarPrice = 2.99,
+    this.arCoords = '',
     this.compassCoords = '',
     this.mapCoords = '',
     this.radarCoords = '',
@@ -90,11 +96,14 @@ class EnigmaModel {
     String? icon,
     String? difficulty,
     String? phaseId,
+    bool? hasAr,
     bool? hasCompass,
     bool? hasMap,
     bool? hasRadar,
+    double? arPrice,
     double? mapPrice,
     double? radarPrice,
+    String? arCoords,
     String? compassCoords,
     String? mapCoords,
     String? radarCoords,
@@ -122,11 +131,14 @@ class EnigmaModel {
       icon: icon ?? this.icon,
       difficulty: difficulty ?? this.difficulty,
       phaseId: phaseId ?? this.phaseId,
+      hasAr: hasAr ?? this.hasAr,
       hasCompass: hasCompass ?? this.hasCompass,
       hasMap: hasMap ?? this.hasMap,
       hasRadar: hasRadar ?? this.hasRadar,
+      arPrice: arPrice ?? this.arPrice,
       mapPrice: mapPrice ?? this.mapPrice,
       radarPrice: radarPrice ?? this.radarPrice,
+      arCoords: arCoords ?? this.arCoords,
       compassCoords: compassCoords ?? this.compassCoords,
       mapCoords: mapCoords ?? this.mapCoords,
       radarCoords: radarCoords ?? this.radarCoords,
@@ -137,6 +149,7 @@ class EnigmaModel {
 
   factory EnigmaModel.fromMap(Map<String, dynamic> map) {
     ParseGeoPoint? parsedLocation;
+    final dynamic rawFallbackCoords = map['arCoords'] ?? map['compassCoords'];
     if (map['location'] is ParseGeoPoint) {
       parsedLocation = map['location'];
     } else if (map['location'] is Map) {
@@ -144,10 +157,10 @@ class EnigmaModel {
       final lat = (locationMap['_latitude'] as num?)?.toDouble() ?? 0.0;
       final lon = (locationMap['_longitude'] as num?)?.toDouble() ?? 0.0;
       parsedLocation = ParseGeoPoint(latitude: lat, longitude: lon);
-    } else if (map['compassCoords'] != null &&
-        map['compassCoords'].toString().isNotEmpty) {
+    } else if (rawFallbackCoords != null &&
+        rawFallbackCoords.toString().isNotEmpty) {
       try {
-        final parts = map['compassCoords'].toString().split(',');
+        final parts = rawFallbackCoords.toString().split(',');
         if (parts.length == 2) {
           final lat = double.tryParse(parts[0].trim());
           final lon = double.tryParse(parts[1].trim());
@@ -195,11 +208,16 @@ class EnigmaModel {
       difficulty: map['difficulty']?.toString() ?? 'MÉDIA',
       phaseId: parsedPhaseId,
 
+      hasAr: map['hasAr'] == true || map['hasCompass'] == true,
       hasCompass: map['hasCompass'] == true,
       hasMap: map['hasMap'] == true,
       hasRadar: map['hasRadar'] == true,
+      arPrice: (map['arPrice'] ?? map['compassPrice']) != null
+          ? double.tryParse((map['arPrice'] ?? map['compassPrice']).toString()) ?? 15.0
+          : 15.0,
       mapPrice: map['mapPrice'] != null ? double.tryParse(map['mapPrice'].toString()) ?? 4.99 : 4.99,
       radarPrice: map['radarPrice'] != null ? double.tryParse(map['radarPrice'].toString()) ?? 2.99 : 2.99,
+      arCoords: map['arCoords']?.toString() ?? map['compassCoords']?.toString() ?? '',
       compassCoords: map['compassCoords']?.toString() ?? '',
       mapCoords: map['mapCoords']?.toString() ?? '',
       radarCoords: map['radarCoords']?.toString() ?? '',
@@ -232,11 +250,14 @@ class EnigmaModel {
       'difficulty': difficulty,
       'phaseId': phaseId,
 
+      'hasAr': hasAr,
       'hasCompass': hasCompass,
       'hasMap': hasMap,
       'hasRadar': hasRadar,
+      'arPrice': arPrice,
       'mapPrice': mapPrice,
       'radarPrice': radarPrice,
+      'arCoords': arCoords,
       'compassCoords': compassCoords,
       'mapCoords': mapCoords,
       'radarCoords': radarCoords,

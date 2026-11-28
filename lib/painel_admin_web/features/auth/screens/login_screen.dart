@@ -9,7 +9,6 @@ import 'package:oenigma/core/widgets/oenigma_admin_logo.dart';
 import 'package:oenigma/painel_admin_web/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/painel_admin_web/features/auth/screens/signup_screen.dart';
 import 'package:oenigma/painel_admin_web/features/auth/screens/forgot_password_screen.dart';
-import 'package:oenigma/painel_admin_web/features/admin/screens/main_admin_screen.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   final String? initialErrorMessage;
@@ -114,12 +113,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
         } else {
           final user = authRepository.currentUser;
-          final isAdmin = user?.get<bool>('isAdmin') ?? false;
-          final role = user?.get<String>('role') ?? 'player';
+          final isPlatformAdmin = authRepository.isPlatformAdmin(user);
 
-          if (!isAdmin && role != 'admin' && role != 'creator') {
+          if (!isPlatformAdmin) {
             setState(() {
-              _errorMessage = 'Acesso Restrito: Apenas administradores autorizados.';
+              _errorMessage =
+                  'Acesso Restrito: Backoffice exclusivo da equipe interna (Criadores usam o Studio Creator Mobile).';
               _isLoading = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
@@ -129,7 +128,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Icon(Icons.gpp_bad_outlined, color: Colors.white, size: 20),
                     SizedBox(width: 12),
                     Expanded(
-                      child: Text('Acesso Restrito: Esta conta não possui privilégios de administrador.'),
+                      child: Text(
+                        'Acesso Restrito: Painel Backoffice exclusivo para administradores da plataforma.',
+                      ),
                     ),
                   ],
                 ),

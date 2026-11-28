@@ -6,15 +6,15 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/controllers/enigma_controller.dart';
 import 'package:oenigma/app_cliente/features/enigma/screens/scanner_screen.dart';
-import 'package:oenigma/app_cliente/features/enigma/widgets/compass_widget.dart';
+import 'package:oenigma/app_cliente/features/enigma/widgets/ar_lens_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_dialogs.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/map_radius_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/radar_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/relic_corner_painter.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
-/// Câmara da Relíquia: limpa, direta, sem poluição visual e sem caixas aninhadas.
-class EnigmaTacticalArea extends StatelessWidget {
+/// Área de Ação e Ferramentas Táticas: contextual por tipo de desafio.
+class EnigmaTacticalArea extends StatefulWidget {
   final EnigmaController controller;
   final VoidCallback onShake;
   final VoidCallback onEnigmaSolved;
@@ -27,6 +27,23 @@ class EnigmaTacticalArea extends StatelessWidget {
   });
 
   @override
+  State<EnigmaTacticalArea> createState() => _EnigmaTacticalAreaState();
+}
+
+class _EnigmaTacticalAreaState extends State<EnigmaTacticalArea> {
+  final TextEditingController _inlineAnswerCtrl = TextEditingController();
+
+  EnigmaController get controller => widget.controller;
+  VoidCallback get onShake => widget.onShake;
+  VoidCallback get onEnigmaSolved => widget.onEnigmaSolved;
+
+  @override
+  void dispose() {
+    _inlineAnswerCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final isGpsEnigma = controller.isGpsEnigma;
     final isActionReady = controller.isActionReady;
@@ -35,10 +52,7 @@ class EnigmaTacticalArea extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFF1E3A45),
-          width: 1.2,
-        ),
+        border: Border.all(color: const Color(0xFF1E3A45), width: 1.2),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.35),
@@ -53,7 +67,7 @@ class EnigmaTacticalArea extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // 1. Barra de Proximidade (Instinto do Explorador) - Compacta e Elegante
-            _buildProximityStrip(isGpsEnigma),
+            _buildProximityStrip(context, isGpsEnigma),
 
             const SizedBox(height: 14),
 
@@ -65,7 +79,11 @@ class EnigmaTacticalArea extends StatelessWidget {
             // 3. Conteúdo da Aba Ativa
             AnimatedSwitcher(
               duration: const Duration(milliseconds: 250),
-              child: _buildCurrentTabContent(context, isActionReady, isGpsEnigma),
+              child: _buildCurrentTabContent(
+                context,
+                isActionReady,
+                isGpsEnigma,
+              ),
             ),
           ],
         ),
@@ -74,10 +92,14 @@ class EnigmaTacticalArea extends StatelessWidget {
   }
 
   // --- 1. STRIP DE PROXIMIDADE (COMPACTA, MODERNA, SEM CAIXAS ANINHADAS) ---
-  Widget _buildProximityStrip(bool isGpsEnigma) {
+  Widget _buildProximityStrip(BuildContext context, bool isGpsEnigma) {
     final distance = controller.distance;
 
     if (!isGpsEnigma && distance == null) {
+      final isQr = controller.currentEnigma.type.toLowerCase() == 'qrcode';
+      if (!isQr) {
+        return const SizedBox.shrink();
+      }
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
@@ -88,15 +110,15 @@ class EnigmaTacticalArea extends StatelessWidget {
         child: Row(
           children: [
             const FaIcon(
-              FontAwesomeIcons.gem,
+              FontAwesomeIcons.qrcode,
               color: AppColors.verdeVale,
               size: 13,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                'Aponte a lente para o QR Code da relíquia física.',
-                style: GoogleFonts.poppins(
+                'Aponte a câmera para o QR Code físico do desafio.',
+                style: GoogleFonts.inter(
                   color: AppColors.cinzaMedio,
                   fontSize: 11.5,
                 ),
@@ -141,6 +163,8 @@ class EnigmaTacticalArea extends StatelessWidget {
       }
     }
 
+    final accuracy = controller.gpsAccuracy;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -151,54 +175,115 @@ class EnigmaTacticalArea extends StatelessWidget {
           width: 1.0,
         ),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FaIcon(icon, color: accentColor, size: 12),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              label,
-              style: GoogleFonts.cinzel(
-                color: accentColor,
-                fontSize: 11,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.4,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          const SizedBox(width: 8),
-
-          // 5 Gemas Sagradas em Losango Compacto
           Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(5, (index) {
-              final active = index < gemLevel;
-              return Transform.rotate(
-                angle: 0.785398, // 45 graus
-                child: Container(
-                  margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                  width: 7.0,
-                  height: 7.0,
-                  decoration: BoxDecoration(
-                    color: active ? accentColor : Colors.white12,
-                    borderRadius: BorderRadius.circular(1.5),
+            children: [
+              FaIcon(icon, color: accentColor, size: 12),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: GoogleFonts.cinzel(
+                    color: accentColor,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+
+              // 5 Gemas Sagradas em Losango Compacto
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: List.generate(5, (index) {
+                  final active = index < gemLevel;
+                  return Transform.rotate(
+                    angle: 0.785398, // 45 graus
+                    child: Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                      width: 7.0,
+                      height: 7.0,
+                      decoration: BoxDecoration(
+                        color: active ? accentColor : Colors.white12,
+                        borderRadius: BorderRadius.circular(1.5),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+
+              if (distance != null) ...[
+                const SizedBox(width: 10),
+                Text(
+                  '${distance.toInt()}m',
+                  style: GoogleFonts.cinzel(
+                    color: accentColor,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
-              );
-            }),
+              ],
+            ],
           ),
-
-          if (distance != null) ...[
-            const SizedBox(width: 10),
-            Text(
-              '${distance.toInt()}m',
-              style: GoogleFonts.cinzel(
-                color: accentColor,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-              ),
+          if (isGpsEnigma || distance != null || accuracy != null) ...[
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  accuracy != null
+                      ? 'Precisão GPS: ±${accuracy.round()}m'
+                      : (controller.gpsStatusMessage ??
+                            'Aguardando satélite GPS...'),
+                  style: GoogleFonts.orbitron(
+                    color: accuracy != null && accuracy <= 25
+                        ? AppColors.verdeVale
+                        : AppColors.cinzaMedio,
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                GestureDetector(
+                  onTap: () => controller.recalibrateGps(context),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF131D24),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: AppColors.amareloVale.withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const FaIcon(
+                          FontAwesomeIcons.crosshairs,
+                          size: 9.5,
+                          color: AppColors.amareloVale,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          'Recalibrar',
+                          style: GoogleFonts.cinzel(
+                            color: AppColors.amareloVale,
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -206,8 +291,19 @@ class EnigmaTacticalArea extends StatelessWidget {
     );
   }
 
-  // --- 2. SELETOR DE INSTRUMENTOS (PILLS MODERNAS, SEM CAIXA PESADA) ---
+  // --- 2. SELETOR DE INSTRUMENTOS (CONTEXTUAL E MINIMALISTA) ---
   Widget _buildExpeditionTabSelector(bool isActionReady) {
+    final hasAnyActiveTool =
+        controller.hasAr || controller.hasRadar || controller.hasMap;
+    if (!hasAnyActiveTool) {
+      return const SizedBox.shrink();
+    }
+
+    final type = controller.currentEnigma.type.toLowerCase();
+    final mainTabTitle = type == 'qrcode'
+        ? 'LENTE QR'
+        : (controller.isGpsEnigma ? 'ALVO GPS' : 'RESPONDER');
+
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
@@ -219,34 +315,46 @@ class EnigmaTacticalArea extends StatelessWidget {
         children: [
           _buildTabPill(
             index: 0,
-            title: 'LENTE QR',
-            icon: FontAwesomeIcons.qrcode,
-            badgeColor: isActionReady ? AppColors.verdeVale : AppColors.cinzaMedio,
+            title: mainTabTitle,
+            icon: type == 'qrcode'
+                ? FontAwesomeIcons.qrcode
+                : (controller.isGpsEnigma
+                      ? FontAwesomeIcons.locationDot
+                      : FontAwesomeIcons.key),
+            badgeColor: isActionReady
+                ? AppColors.verdeVale
+                : AppColors.cinzaMedio,
           ),
-          const SizedBox(width: 3),
-          _buildTabPill(
-            index: 1,
-            title: 'BÚSSOLA',
-            icon: FontAwesomeIcons.compass,
-            badgeColor: controller.hasCompass ? AppColors.verdeVale : AppColors.amareloVale,
-            isLocked: !controller.hasCompass,
-          ),
-          const SizedBox(width: 3),
-          _buildTabPill(
-            index: 2,
-            title: 'RADAR',
-            icon: FontAwesomeIcons.satelliteDish,
-            badgeColor: controller.hasRadar ? AppColors.verdeVale : AppColors.amareloVale,
-            isLocked: !controller.hasRadar,
-          ),
-          const SizedBox(width: 3),
-          _buildTabPill(
-            index: 3,
-            title: 'MAPA',
-            icon: FontAwesomeIcons.mapLocationDot,
-            badgeColor: controller.hasMap ? AppColors.verdeVale : AppColors.amareloVale,
-            isLocked: !controller.hasMap,
-          ),
+          if (controller.hasAr) ...[
+            const SizedBox(width: 3),
+            _buildTabPill(
+              index: 1,
+              title: 'VISÃO AR',
+              icon: FontAwesomeIcons.eye,
+              badgeColor: AppColors.verdeVale,
+              isLocked: false,
+            ),
+          ],
+          if (controller.hasRadar) ...[
+            const SizedBox(width: 3),
+            _buildTabPill(
+              index: 2,
+              title: 'RADAR',
+              icon: FontAwesomeIcons.satelliteDish,
+              badgeColor: AppColors.verdeVale,
+              isLocked: false,
+            ),
+          ],
+          if (controller.hasMap) ...[
+            const SizedBox(width: 3),
+            _buildTabPill(
+              index: 3,
+              title: 'MAPA',
+              icon: FontAwesomeIcons.mapLocationDot,
+              badgeColor: AppColors.verdeVale,
+              isLocked: false,
+            ),
+          ],
         ],
       ),
     );
@@ -276,7 +384,9 @@ class EnigmaTacticalArea extends StatelessWidget {
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: isSelected ? AppColors.verdeVale.withValues(alpha: 0.6) : Colors.transparent,
+              color: isSelected
+                  ? AppColors.verdeVale.withValues(alpha: 0.6)
+                  : Colors.transparent,
               width: 1,
             ),
           ),
@@ -324,7 +434,7 @@ class EnigmaTacticalArea extends StatelessWidget {
   ) {
     switch (controller.selectedTacticalTab) {
       case 1:
-        return _buildCompassTab(context);
+        return _buildArTab(context);
       case 2:
         return _buildRadarTab(context);
       case 3:
@@ -335,21 +445,156 @@ class EnigmaTacticalArea extends StatelessWidget {
     }
   }
 
-  // --- ABA 0: LENTE DA RELÍQUIA (FLUIDA, SEM CAIXA DENTRO DE CAIXA) ---
+  // --- ABA 0: AÇÃO CONTEXTUAL DO DESAFIO (TEXTO INLINE, GPS OU QR CODE) ---
   Widget _buildRelicScannerTab(
     BuildContext context,
     bool isActionReady,
     bool isGpsEnigma,
   ) {
+    final challengeType = controller.currentEnigma.type.toLowerCase();
+    final isQrChallenge = challengeType == 'qrcode';
+
+    if (!isGpsEnigma && !isQrChallenge) {
+      return Column(
+        key: const ValueKey('inline_answer_tab'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _inlineAnswerCtrl,
+            enabled: !controller.isBlocked && !controller.isLoading,
+            textInputAction: TextInputAction.done,
+            style: GoogleFonts.inter(
+              color: Colors.white,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: const Color(0xFF0F171B),
+              hintText: 'Digite sua resposta ou senha aqui...',
+              hintStyle: GoogleFonts.inter(
+                color: Colors.white30,
+                fontSize: 13.5,
+              ),
+              prefixIcon: const Padding(
+                padding: EdgeInsets.all(14),
+                child: FaIcon(
+                  FontAwesomeIcons.key,
+                  color: AppColors.amareloVale,
+                  size: 14,
+                ),
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(
+                  color: AppColors.verdeVale,
+                  width: 1.4,
+                ),
+              ),
+            ),
+            onSubmitted: (_) {
+              final text = _inlineAnswerCtrl.text.trim();
+              if (text.isEmpty || controller.isBlocked || controller.isLoading) {
+                return;
+              }
+              controller.handleAction(
+                'validateCode',
+                context: context,
+                code: text,
+                onEnigmaSolved: onEnigmaSolved,
+                onShake: onShake,
+              );
+            },
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Maiúsculas e acentos não importam • 3 tentativas antes da pausa de 3 min',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.inter(
+              color: AppColors.cinzaMedio,
+              fontSize: 11,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              gradient: isActionReady
+                  ? AppColors.gradienteVerdeVale
+                  : const LinearGradient(
+                      colors: [Color(0xFF243034), Color(0xFF192225)],
+                    ),
+            ),
+            child: ElevatedButton.icon(
+              onPressed: isActionReady && !controller.isLoading
+                  ? () {
+                      final text = _inlineAnswerCtrl.text.trim();
+                      if (text.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Digite sua resposta antes de enviar.'),
+                            backgroundColor: AppColors.amareloVale,
+                          ),
+                        );
+                        return;
+                      }
+                      HapticFeedback.mediumImpact();
+                      controller.handleAction(
+                        'validateCode',
+                        context: context,
+                        code: text,
+                        onEnigmaSolved: onEnigmaSolved,
+                        onShake: onShake,
+                      );
+                    }
+                  : null,
+              icon: FaIcon(
+                controller.isBlocked
+                    ? FontAwesomeIcons.hourglassHalf
+                    : FontAwesomeIcons.check,
+                color: isActionReady ? Colors.white : Colors.white38,
+                size: 14,
+              ),
+              label: Text(
+                controller.isBlocked ? 'EM PAUSA DE SEGURANÇA' : 'VERIFICAR RESPOSTA',
+                style: GoogleFonts.cinzel(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.8,
+                  color: isActionReady ? Colors.white : Colors.white38,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                shadowColor: Colors.transparent,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                minimumSize: const Size(double.infinity, 48),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
     return Column(
       key: const ValueKey('relic_scanner_tab'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Abertura Central da Lente (Limpa e com Moldura Fina)
         Center(
           child: Container(
-            width: 96,
-            height: 96,
+            width: 84,
+            height: 84,
             decoration: BoxDecoration(
               color: const Color(0xFF0F171B),
               borderRadius: BorderRadius.circular(18),
@@ -364,18 +609,26 @@ class EnigmaTacticalArea extends StatelessWidget {
               alignment: Alignment.center,
               children: [
                 CustomPaint(
-                  size: const Size(96, 96),
+                  size: const Size(84, 84),
                   painter: RelicCornerPainter(
-                    color: isActionReady ? AppColors.verdeVale : AppColors.amareloVale,
-                    cornerLength: 16,
+                    color: isActionReady
+                        ? AppColors.verdeVale
+                        : AppColors.amareloVale,
+                    cornerLength: 14,
                     strokeWidth: 1.8,
                     showStuds: false,
                   ),
                 ),
                 FaIcon(
-                  isActionReady ? FontAwesomeIcons.qrcode : FontAwesomeIcons.gem,
-                  color: isActionReady ? AppColors.verdeVale : AppColors.amareloVale,
-                  size: 34,
+                  isQrChallenge
+                      ? FontAwesomeIcons.qrcode
+                      : (isActionReady
+                            ? FontAwesomeIcons.locationArrow
+                            : FontAwesomeIcons.locationDot),
+                  color: isActionReady
+                      ? AppColors.verdeVale
+                      : AppColors.amareloVale,
+                  size: 30,
                 ),
               ],
             ),
@@ -384,16 +637,20 @@ class EnigmaTacticalArea extends StatelessWidget {
 
         const SizedBox(height: 12),
 
-        // Texto Informativo / Aviso de Proximidade
+        // Texto Informativo / Aviso de Proximidade em linguagem simples
         if (isGpsEnigma && !controller.isNear) ...[
           Center(
             child: InkWell(
-              onTap: (!controller.hasGpsPermission || controller.distance == null)
+              onTap:
+                  (!controller.hasGpsPermission || controller.distance == null)
                   ? () => controller.initializeGpsListener(context)
                   : null,
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 7,
+                ),
                 decoration: BoxDecoration(
                   color: (!controller.hasGpsPermission)
                       ? AppColors.danger.withValues(alpha: 0.15)
@@ -421,15 +678,15 @@ class EnigmaTacticalArea extends StatelessWidget {
                     Flexible(
                       child: Text(
                         controller.distance != null
-                            ? 'Aproxime-se a menos de 100m (Faltam ${controller.distance!.toInt()}m)'
+                            ? 'Vá até a área do desafio: faltam ${controller.distance!.toInt()}m (libera abaixo de 100m)'
                             : (controller.gpsStatusMessage ??
-                                'Buscando coordenadas GPS... (Toque para atualizar)'),
-                        style: GoogleFonts.cinzel(
+                                  'Buscando sua localização GPS... (Toque para atualizar)'),
+                        style: GoogleFonts.inter(
                           color: (!controller.hasGpsPermission)
                               ? AppColors.danger
                               : AppColors.amareloVale,
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
                         ),
                         textAlign: TextAlign.center,
                       ),
@@ -439,30 +696,40 @@ class EnigmaTacticalArea extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          Center(
-            child: TextButton.icon(
-              onPressed: () {
-                HapticFeedback.selectionClick();
-                controller.setSelectedTacticalTab(1);
-              },
-              icon: const FaIcon(FontAwesomeIcons.compass, size: 11, color: AppColors.amareloVale),
-              label: Text(
-                'ABRIR BÚSSOLA',
-                style: GoogleFonts.cinzel(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.bold,
+          if (controller.hasMap || controller.hasAr) ...[
+            const SizedBox(height: 6),
+            Center(
+              child: TextButton.icon(
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  controller.setSelectedTacticalTab(controller.hasMap ? 3 : 1);
+                },
+                icon: FaIcon(
+                  controller.hasMap
+                      ? FontAwesomeIcons.mapLocationDot
+                      : FontAwesomeIcons.eye,
+                  size: 11,
                   color: AppColors.amareloVale,
+                ),
+                label: Text(
+                  controller.hasMap ? 'VER LOCAL NO MAPA' : 'ABRIR VISÃO AR',
+                  style: GoogleFonts.cinzel(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.amareloVale,
+                  ),
                 ),
               ),
             ),
-          ),
+          ],
         ] else ...[
           Center(
             child: Text(
-              'Aponte a câmera para a relíquia física gravada no local.',
+              isQrChallenge
+                  ? 'Encontre a placa física com QR Code no local e escaneie.'
+                  : 'Você está na área do desafio! Escaneie ou confirme o código local.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.poppins(
+              style: GoogleFonts.inter(
                 color: AppColors.cinzaMedio,
                 fontSize: 11.5,
               ),
@@ -471,67 +738,73 @@ class EnigmaTacticalArea extends StatelessWidget {
           const SizedBox(height: 12),
         ],
 
-        // Botão Principal: REVELAR RELÍQUIA AGORA
+        // Botão Principal Contextual (QR ou GPS)
         Container(
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            gradient: isActionReady
-                ? AppColors.gradienteVerdeVale
-                : const LinearGradient(
-                    colors: [Color(0xFF243034), Color(0xFF192225)],
-                  ),
-          ),
-          child: ElevatedButton.icon(
-            onPressed: isActionReady
-                ? () {
-                    HapticFeedback.heavyImpact();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (context) => ScannerScreen(
-                          onScan: (scannedCode) => controller.handleAction(
-                            'validateCode',
-                            context: context,
-                            code: scannedCode,
-                            onEnigmaSolved: onEnigmaSolved,
-                            onShake: onShake,
-                          ),
-                        ),
-                      ),
-                    );
-                  }
-                : null,
-            icon: FaIcon(
-              controller.isBlocked ? FontAwesomeIcons.hourglassHalf : FontAwesomeIcons.camera,
-              color: isActionReady ? Colors.white : Colors.white38,
-              size: 14,
-            ),
-            label: Text(
-              controller.isBlocked
-                  ? 'COOLDOWN DO EXPLORADOR'
-                  : (isActionReady ? 'REVELAR RELÍQUIA AGORA' : 'APROXIME-SE DO PONTO'),
-              style: GoogleFonts.cinzel(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 0.8,
-                color: isActionReady ? Colors.white : Colors.white38,
-              ),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.transparent,
-              shadowColor: Colors.transparent,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              shape: RoundedRectangleBorder(
+              decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
+                gradient: isActionReady
+                    ? AppColors.gradienteVerdeVale
+                    : const LinearGradient(
+                        colors: [Color(0xFF243034), Color(0xFF192225)],
+                      ),
               ),
-              minimumSize: const Size(double.infinity, 48),
+              child: ElevatedButton.icon(
+                onPressed: isActionReady
+                    ? () {
+                        HapticFeedback.heavyImpact();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (context) => ScannerScreen(
+                              onScan: (scannedCode) => controller.handleAction(
+                                'validateCode',
+                                context: context,
+                                code: scannedCode,
+                                onEnigmaSolved: onEnigmaSolved,
+                                onShake: onShake,
+                              ),
+                            ),
+                          ),
+                        );
+                      }
+                    : null,
+                icon: FaIcon(
+                  controller.isBlocked
+                      ? FontAwesomeIcons.hourglassHalf
+                      : FontAwesomeIcons.camera,
+                  color: isActionReady ? Colors.white : Colors.white38,
+                  size: 14,
+                ),
+                label: Text(
+                  controller.isBlocked
+                      ? 'EM PAUSA DE SEGURANÇA'
+                      : (isActionReady
+                            ? (isQrChallenge
+                                  ? 'ESCANEAR QR CODE'
+                                  : 'VALIDAR NO LOCAL')
+                            : 'APROXIME-SE DO LOCAL'),
+                  style: GoogleFonts.cinzel(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                    color: isActionReady ? Colors.white : Colors.white38,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  shadowColor: Colors.transparent,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  minimumSize: const Size(double.infinity, 48),
+                ),
+              ),
+            )
+            .animate(onPlay: (c) => c.repeat())
+            .shimmer(
+              duration: 2600.ms,
+              color: AppColors.amareloVale.withValues(alpha: 0.25),
             ),
-          ),
-        ).animate(
-          onPlay: (c) => c.repeat(),
-        ).shimmer(
-          duration: 2600.ms,
-          color: AppColors.amareloVale.withValues(alpha: 0.25),
-        ),
 
         const SizedBox(height: 6),
 
@@ -557,11 +830,11 @@ class EnigmaTacticalArea extends StatelessWidget {
               size: 11,
             ),
             label: Text(
-              'INSCREVER CÓDIGO MANUAL',
-              style: GoogleFonts.cinzel(
+              'Câmera não leu? Digitar código',
+              style: GoogleFonts.inter(
                 color: AppColors.amareloVale,
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -570,9 +843,9 @@ class EnigmaTacticalArea extends StatelessWidget {
     );
   }
 
-  // --- ABA 1: BÚSSOLA DOURADA 360° ---
-  Widget _buildCompassTab(BuildContext context) {
-    final bool isUnlocked = controller.hasCompass;
+  // --- ABA 1: VISÃO AR (CÂMERA DE REALIDADE AUMENTADA) ---
+  Widget _buildArTab(BuildContext context) {
+    final bool isUnlocked = controller.hasAr;
     final targetLat = controller.targetLatitude;
     final targetLng = controller.targetLongitude;
 
@@ -581,7 +854,11 @@ class EnigmaTacticalArea extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           children: [
-            const FaIcon(FontAwesomeIcons.compass, color: AppColors.cinzaMedio, size: 28),
+            const FaIcon(
+              FontAwesomeIcons.eye,
+              color: AppColors.cinzaMedio,
+              size: 28,
+            ),
             const SizedBox(height: 8),
             Text(
               'Coordenadas Não Requeridas',
@@ -593,8 +870,11 @@ class EnigmaTacticalArea extends StatelessWidget {
             ),
             const SizedBox(height: 4),
             Text(
-              'Utilize a aba Lente QR para validar este enigma.',
-              style: GoogleFonts.poppins(color: AppColors.cinzaMedio, fontSize: 11),
+              'Utilize a aba principal para validar este enigma.',
+              style: GoogleFonts.poppins(
+                color: AppColors.cinzaMedio,
+                fontSize: 11,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -605,37 +885,35 @@ class EnigmaTacticalArea extends StatelessWidget {
     if (!isUnlocked) {
       return _buildLockedToolCard(
         context: context,
-        key: const ValueKey('compass_tab_locked'),
-        title: 'BÚSSOLA DOURADA DO EXPLORADOR',
-        icon: FontAwesomeIcons.compass,
+        key: const ValueKey('ar_tab_locked'),
+        title: 'VISÃO DE REALIDADE AUMENTADA',
+        icon: FontAwesomeIcons.eye,
         accentColor: AppColors.amareloVale,
         description:
-            'Ativa a agulha direcional mística que te guia em tempo real até a câmara exata.',
-        price: controller.compassPrice,
-        toolKey: 'compass',
+            'Projeta sobre sua câmera ao vivo a distância e a direção exatas do ponto.',
+        price: controller.arPrice,
+        toolKey: 'ar',
       );
     }
 
-    return CompassWidget(
+    return ArLensWidget(
       targetLatitude: targetLat,
       targetLongitude: targetLng,
-      destinationLongitude: targetLng,
-      destinationLatitude: targetLat,
-      durationSeconds: controller.compassRemainingSeconds,
+      durationSeconds: controller.arRemainingSeconds,
       targets: controller.targets,
       enableToolTimer: controller.enableToolTimer,
       isCompact: true,
-      onTick: controller.updateCompassRemainingSeconds,
-      onTimeUp: () => controller.onCompassTimeUp(context),
-      onExpand: () => EnigmaDialogs.openCompassExpanded(
+      onTick: controller.updateArRemainingSeconds,
+      onTimeUp: () => controller.onArTimeUp(context),
+      onExpand: () => EnigmaDialogs.openArExpanded(
         context,
         latitude: targetLat,
         longitude: targetLng,
-        durationSeconds: controller.compassRemainingSeconds,
+        durationSeconds: controller.arRemainingSeconds,
         targets: controller.targets,
         enableToolTimer: controller.enableToolTimer,
-        onTick: controller.updateCompassRemainingSeconds,
-        onTimeUp: () => controller.onCompassTimeUp(context),
+        onTick: controller.updateArRemainingSeconds,
+        onTimeUp: () => controller.onArTimeUp(context),
       ),
     );
   }
@@ -651,7 +929,11 @@ class EnigmaTacticalArea extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           children: [
-            const FaIcon(FontAwesomeIcons.satelliteDish, color: AppColors.cinzaMedio, size: 28),
+            const FaIcon(
+              FontAwesomeIcons.satelliteDish,
+              color: AppColors.cinzaMedio,
+              size: 28,
+            ),
             const SizedBox(height: 8),
             Text(
               'Coordenadas Não Requeridas',
@@ -664,7 +946,10 @@ class EnigmaTacticalArea extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Utilize a aba Lente QR para validar este enigma.',
-              style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 11),
+              style: GoogleFonts.inter(
+                color: AppColors.cinzaMedio,
+                fontSize: 11,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -721,7 +1006,11 @@ class EnigmaTacticalArea extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 16),
         child: Column(
           children: [
-            const FaIcon(FontAwesomeIcons.mapLocationDot, color: AppColors.cinzaMedio, size: 28),
+            const FaIcon(
+              FontAwesomeIcons.mapLocationDot,
+              color: AppColors.cinzaMedio,
+              size: 28,
+            ),
             const SizedBox(height: 8),
             Text(
               'Mapa Não Requerido',
@@ -734,7 +1023,10 @@ class EnigmaTacticalArea extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Utilize a aba Lente QR para validar este enigma.',
-              style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 11),
+              style: GoogleFonts.inter(
+                color: AppColors.cinzaMedio,
+                fontSize: 11,
+              ),
               textAlign: TextAlign.center,
             ),
           ],
@@ -827,15 +1119,19 @@ class EnigmaTacticalArea extends StatelessWidget {
                 : () async {
                     final bool? confirmed =
                         await EnigmaDialogs.showPurchaseConfirmation(
-                      context,
-                      cost: price,
-                      type: title,
-                    );
+                          context,
+                          cost: price,
+                          type: title,
+                        );
                     if (confirmed == true && context.mounted) {
                       controller.handleToolPurchase(toolKey, context);
                     }
                   },
-            icon: const FaIcon(FontAwesomeIcons.lockOpen, size: 11, color: Colors.black),
+            icon: const FaIcon(
+              FontAwesomeIcons.lockOpen,
+              size: 11,
+              color: Colors.black,
+            ),
             label: Text(
               'DESBLOQUEAR (R\$ ${price.toInt()})',
               style: GoogleFonts.cinzel(

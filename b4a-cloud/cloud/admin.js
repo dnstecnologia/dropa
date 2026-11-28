@@ -20,7 +20,57 @@ function isAdminUser(user, request) {
   if (!user) return false;
   const isAdmin = user.get("isAdmin");
   const role = (user.get("role") || "").toLowerCase();
-  return isAdmin === true || role === "admin" || role === "creator" || role === "administrador";
+  return isAdmin === true || role === "admin" || role === "administrador";
+}
+
+function isCreatorOrAdmin(user, request) {
+  if (isAdminUser(user, request)) return true;
+  if (!user && request && request.user) user = request.user;
+  if (!user) return false;
+  const role = (user.get("role") || "").toLowerCase();
+  return role === "creator";
+}
+
+function getEffectiveTenantId(user) {
+  if (!user) return "";
+  return user.get("tenantId") || user.id;
+}
+
+function assertCreatorActive(user, request) {
+  if (isAdminUser(user, request)) return;
+  if (user.get("isBanned") === true || (user.get("tenantStatus") || "active") === "suspended") {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Conta/Tenant suspenso pela moderação da plataforma.");
+  }
+}
+
+function assertTenantOwnership(user, request, obj) {
+  if (isAdminUser(user, request)) return;
+  if (!obj) return;
+  const userTenant = getEffectiveTenantId(user);
+  const objCreator = obj.get("creatorId") || "";
+  const objOwner = obj.get("ownerId") || "";
+  const objTenant = obj.get("tenantId") || "";
+  const isOwner =
+    objCreator === user.id ||
+    objOwner === user.id ||
+    (objTenant && objTenant === userTenant);
+  if (!isOwner) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Acesso negado: este recurso pertence a outro criador/tenant.");
+  }
+}
+
+function stampTenantFields(obj, user) {
+  if (!user) return;
+  if (!obj.get("creatorId")) obj.set("creatorId", user.id);
+  if (!obj.get("ownerId")) obj.set("ownerId", user.id);
+  if (!obj.get("tenantId")) obj.set("tenantId", getEffectiveTenantId(user));
+  if (!obj.get("creatorName")) {
+    obj.set("creatorName", user.get("tenantName") || user.get("name") || user.get("username") || "Criador");
+  }
+  const userIg = user.get("creatorInstagram") || user.get("instagram") || "";
+  if (!obj.get("creatorInstagram") && userIg) {
+    obj.set("creatorInstagram", String(userIg).trim());
+  }
 }
 
 async function resolveAdminUser(request) {
@@ -44,21 +94,21 @@ async function resolveAdminUser(request) {
     await user.fetch({ useMasterKey: true });
   } catch (_) {}
 
-  // 1. Verifica atributos diretos
+  // 1. Verifica atributos diretos (somente administradores da plataforma)
   const isAdmin = user.get("isAdmin");
   const role = (user.get("role") || "").toLowerCase();
-  if (isAdmin === true || role === "admin" || role === "creator" || role === "administrador") {
+  if (isAdmin === true || role === "admin" || role === "administrador") {
     return user;
   }
 
-  // 2. Verifica vínculo com Parse Roles no Back4App
+  // 2. Verifica vínculo com Parse Roles administrativas no Back4App
   try {
     const roleQuery = new Parse.Query(Parse.Role);
     roleQuery.equalTo("users", user);
     const roles = await roleQuery.find({ useMasterKey: true });
     for (const r of roles) {
       const name = (r.get("name") || "").toLowerCase();
-      if (name === "admin" || name === "creator" || name === "administrador") {
+      if (name === "admin" || name === "administrador") {
         return user;
       }
     }
@@ -127,8 +177,14 @@ Parse.Cloud.define("listAllUsers", async (request) => {
         objectId: user.id,
         email: user.get("email") || "",
         name: user.get("name") || "",
+        role: user.get("role") || "player",
         isAdmin: user.get("isAdmin") || false,
         isBanned: user.get("isBanned") || false,
+        tenantId: user.get("tenantId") || user.id,
+        tenantName: user.get("tenantName") || user.get("name") || "",
+        tenantStatus: user.get("tenantStatus") || "active",
+        commissionRate: user.get("commissionRate") ?? 10,
+        maxActiveEvents: user.get("maxActiveEvents") ?? 10,
         photoURL: user.get("photoURL") || null,
         cpf: user.get("cpf") || "",
         phone: user.get("phone") || "",
@@ -251,7 +307,8 @@ Parse.Cloud.define("toggleUserBan", async (request) => {
 
 Parse.Cloud.define("createOrUpdateEvent", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { eventId, data } = request.params;
 
   try {
@@ -261,12 +318,27 @@ Parse.Cloud.define("createOrUpdateEvent", async (request) => {
     if (eventId) {
       const query = new Parse.Query(Event);
       event = await query.get(eventId, { useMasterKey: true });
+      assertTenantOwnership(user, request, event);
     } else {
+      if (!isAdminUser(user, request)) {
+        const maxActive = user.get("maxActiveEvents") ?? 10;
+        const countQ = new Parse.Query(Event);
+        countQ.equalTo("creatorId", user.id);
+        const existingCount = await countQ.count({ useMasterKey: true });
+        if (existingCount >= maxActive) {
+          throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, `Limite de ${maxActive} eventos atingido para este tenant.`);
+        }
+      }
       event = new Event();
+      stampTenantFields(event, user);
+      event.set("moderationStatus", "approved");
     }
 
     if (data) {
       for (const key in data) {
+        if (!isAdminUser(user, request) && (key === "creatorId" || key === "ownerId" || key === "tenantId" || key === "moderationStatus")) {
+          continue;
+        }
         event.set(key, data[key]);
       }
     }
@@ -275,13 +347,15 @@ Parse.Cloud.define("createOrUpdateEvent", async (request) => {
 
     return { success: true, eventId: event.id };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error saving event: " + error.message);
   }
 });
 
 Parse.Cloud.define("deleteEvent", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { eventId } = request.params;
   if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
 
@@ -289,6 +363,7 @@ Parse.Cloud.define("deleteEvent", async (request) => {
     const Event = Parse.Object.extend("Event");
     const query = new Parse.Query(Event);
     const event = await query.get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, event);
 
     // Excluir fases e enigmas vinculados
     const Phase = Parse.Object.extend("Phase");
@@ -316,7 +391,8 @@ Parse.Cloud.define("deleteEvent", async (request) => {
 
 Parse.Cloud.define("createOrUpdateEnigma", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { enigmaId, eventId, phaseId, data } = request.params;
 
   try {
@@ -326,12 +402,16 @@ Parse.Cloud.define("createOrUpdateEnigma", async (request) => {
     if (enigmaId) {
       const query = new Parse.Query(Enigma);
       enigma = await query.get(enigmaId, { useMasterKey: true });
+      assertTenantOwnership(user, request, enigma);
     } else {
       enigma = new Enigma();
+      stampTenantFields(enigma, user);
     }
 
     if (eventId) {
       const Event = Parse.Object.extend("Event");
+      const evCheck = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+      assertTenantOwnership(user, request, evCheck);
       const eventPointer = new Event();
       eventPointer.id = eventId;
       enigma.set("event", eventPointer);
@@ -355,6 +435,11 @@ Parse.Cloud.define("createOrUpdateEnigma", async (request) => {
           enigma.set("prize", String(data[key] !== undefined && data[key] !== null ? data[key] : "0"));
         } else if (key === "code") {
           enigma.set("code", String(data[key] !== undefined && data[key] !== null ? data[key] : "").trim());
+        } else if (key === "acceptedAnswers") {
+          const arr = Array.isArray(data[key])
+            ? data[key].map((item) => String(item || "").trim()).filter(Boolean)
+            : [];
+          enigma.set("acceptedAnswers", arr);
         } else {
           enigma.set(key, data[key]);
         }
@@ -380,7 +465,8 @@ Parse.Cloud.define("createOrUpdateEnigma", async (request) => {
 
 Parse.Cloud.define("deleteEnigma", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { enigmaId } = request.params;
   if (!enigmaId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "enigmaId is required.");
 
@@ -388,16 +474,19 @@ Parse.Cloud.define("deleteEnigma", async (request) => {
     const Enigma = Parse.Object.extend("Enigma");
     const query = new Parse.Query(Enigma);
     const enigma = await query.get(enigmaId, { useMasterKey: true });
+    assertTenantOwnership(user, request, enigma);
     await enigma.destroy({ useMasterKey: true });
     return { success: true, message: "Enigma deleted." };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error deleting enigma: " + error.message);
   }
 });
 
 Parse.Cloud.define("createOrUpdateHint", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { hintId, data } = request.params;
 
   try {
@@ -407,26 +496,39 @@ Parse.Cloud.define("createOrUpdateHint", async (request) => {
     if (hintId) {
       const query = new Parse.Query(Hint);
       hint = await query.get(hintId, { useMasterKey: true });
+      assertTenantOwnership(user, request, hint);
     } else {
       hint = new Hint();
+      stampTenantFields(hint, user);
     }
 
     if (data) {
       for (const key in data) {
-        hint.set(key, data[key]);
+        if (!isAdminUser(user, request) && (key === "creatorId" || key === "ownerId" || key === "tenantId")) {
+          continue;
+        }
+        if (key === "order") {
+          hint.set("order", parseInt(data[key], 10) || 1);
+        } else if (key === "price") {
+          hint.set("price", parseMoney(data[key]));
+        } else {
+          hint.set(key, data[key]);
+        }
       }
     }
 
     await hint.save(null, { useMasterKey: true });
     return { success: true, hintId: hint.id };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error saving hint: " + error.message);
   }
 });
 
 Parse.Cloud.define("deleteHint", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   const { hintId } = request.params;
   if (!hintId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "hintId is required.");
 
@@ -434,9 +536,11 @@ Parse.Cloud.define("deleteHint", async (request) => {
     const Hint = Parse.Object.extend("Hint");
     const query = new Parse.Query(Hint);
     const hint = await query.get(hintId, { useMasterKey: true });
+    assertTenantOwnership(user, request, hint);
     await hint.destroy({ useMasterKey: true });
     return { success: true, message: "Hint deleted." };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error deleting hint: " + error.message);
   }
 });
@@ -760,17 +864,26 @@ Parse.Cloud.define("getAdminFinancialData", async (request) => {
 Parse.Cloud.define("toggleEventStatus", async (request) => {
   const { eventId, newStatus } = request.params;
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   if (!eventId || !newStatus) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId and newStatus are required.");
 
   try {
     const Event = Parse.Object.extend("Event");
     const query = new Parse.Query(Event);
     const event = await query.get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, event);
+    if (!isAdminUser(user, request)) {
+      const modStatus = (event.get("moderationStatus") || "approved").toLowerCase();
+      if ((modStatus === "rejected" || modStatus === "suspended") && newStatus === "open") {
+        throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, "Este evento está bloqueado pela moderação da plataforma.");
+      }
+    }
     event.set("status", newStatus);
     await event.save(null, { useMasterKey: true });
     return { success: true };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, error.message);
   }
 });
@@ -778,7 +891,7 @@ Parse.Cloud.define("toggleEventStatus", async (request) => {
 Parse.Cloud.define("getFindAndWinStats", async (request) => {
   const { eventId } = request.params;
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
   if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
 
   try {
@@ -793,23 +906,29 @@ Parse.Cloud.define("getFindAndWinStats", async (request) => {
 Parse.Cloud.define("createOrUpdatePhase", async (request) => {
   const { eventId, phaseId, data } = request.params;
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
 
   try {
+    const Event = Parse.Object.extend("Event");
+    const evObj = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, evObj);
+
     const Phase = Parse.Object.extend("Phase");
     let phase;
 
     if (phaseId) {
       const query = new Parse.Query(Phase);
       phase = await query.get(phaseId, { useMasterKey: true });
+      assertTenantOwnership(user, request, phase);
     } else {
       phase = new Phase();
-      const Event = Parse.Object.extend("Event");
       const eventPointer = new Event();
       eventPointer.id = eventId;
       phase.set("event", eventPointer);
       phase.set("eventId", eventId);
+      stampTenantFields(phase, user);
     }
 
     if (data) {
@@ -821,6 +940,7 @@ Parse.Cloud.define("createOrUpdatePhase", async (request) => {
     await phase.save(null, { useMasterKey: true });
     return { success: true, phaseId: phase.id };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error saving phase: " + error.message);
   }
 });
@@ -828,13 +948,15 @@ Parse.Cloud.define("createOrUpdatePhase", async (request) => {
 Parse.Cloud.define("deletePhase", async (request) => {
   const { eventId, phaseId } = request.params;
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
   if (!phaseId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "phaseId is required.");
 
   try {
     const Phase = Parse.Object.extend("Phase");
     const query = new Parse.Query(Phase);
     const phase = await query.get(phaseId, { useMasterKey: true });
+    assertTenantOwnership(user, request, phase);
 
     // Excluir enigmas pertencentes a esta fase
     const Enigma = Parse.Object.extend("Enigma");
@@ -854,7 +976,8 @@ Parse.Cloud.define("deletePhase", async (request) => {
 
 Parse.Cloud.define("assignHintToEnigma", async (request) => {
   const user = request.user;
-  if (!isAdminUser(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Admin required.");
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
 
   const { hintId, enigmaId, eventId, eventName } = request.params;
 
@@ -863,6 +986,7 @@ Parse.Cloud.define("assignHintToEnigma", async (request) => {
   const Hint = Parse.Object.extend("Hint");
   const hintQuery = new Parse.Query(Hint);
   const hint = await hintQuery.get(hintId, { useMasterKey: true });
+  assertTenantOwnership(user, request, hint);
 
   const Enigma = Parse.Object.extend("Enigma");
 
@@ -919,5 +1043,598 @@ Parse.Cloud.define("updateUserRole", async (request) => {
     return { success: true, message: "User role updated successfully." };
   } catch (error) {
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error updating user role: " + error.message);
+  }
+});
+
+// =============================================================================
+// GOVERNANÇA BACKOFFICE: MODERAÇÃO DE EVENTOS & GESTÃO MULTI-TENANT
+// =============================================================================
+
+Parse.Cloud.define("listEventsForModeration", async (request) => {
+  const adminUser = await resolveAdminUser(request);
+  if (!adminUser) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a administradores da plataforma.");
+
+  try {
+    const eventQuery = new Parse.Query("Event");
+    eventQuery.descending("createdAt");
+    eventQuery.limit(200);
+    const events = await eventQuery.find({ useMasterKey: true });
+
+    const enigmaQuery = new Parse.Query("Enigma");
+    enigmaQuery.limit(1000);
+    const enigmas = await enigmaQuery.find({ useMasterKey: true });
+
+    const enigmasByEvent = {};
+    for (const en of enigmas) {
+      const evId = en.get("eventId") || (en.get("event") ? en.get("event").id : "");
+      if (evId) {
+        enigmasByEvent[evId] = (enigmasByEvent[evId] || 0) + 1;
+      }
+    }
+
+    const userIds = new Set();
+    for (const ev of events) {
+      const cid = ev.get("creatorId") || ev.get("ownerId");
+      if (cid) userIds.add(cid);
+    }
+
+    const creatorsById = {};
+    if (userIds.size > 0) {
+      const uq = new Parse.Query(Parse.User);
+      uq.containedIn("objectId", Array.from(userIds));
+      uq.limit(500);
+      const users = await uq.find({ useMasterKey: true });
+      for (const u of users) {
+        creatorsById[u.id] = u;
+      }
+    }
+
+    return {
+      success: true,
+      events: events.map((ev) => {
+        const creatorId = ev.get("creatorId") || ev.get("ownerId") || "";
+        const creator = creatorsById[creatorId];
+        return {
+          objectId: ev.id,
+          title: ev.get("title") || ev.get("name") || "Evento Sem Título",
+          description: ev.get("description") || "",
+          location: ev.get("location") || "Não definido",
+          eventType: ev.get("eventType") || "classic",
+          status: ev.get("status") || "draft",
+          moderationStatus: ev.get("moderationStatus") || "approved",
+          moderationNotes: ev.get("moderationNotes") || "",
+          moderatedAt: ev.get("moderatedAt") ? ev.get("moderatedAt").toISOString() : null,
+          prize: ev.get("prize") || ev.get("prizePool") || "R$ 0,00",
+          prizeType: ev.get("prizeType") || "dinheiro",
+          price: parseMoney(ev.get("price")),
+          playerCount: ev.get("playerCount") || 0,
+          enigmasCount: enigmasByEvent[ev.id] || 0,
+          creatorId,
+          tenantId: ev.get("tenantId") || (creator ? getEffectiveTenantId(creator) : "GLOBAL"),
+          creatorName: ev.get("creatorName") || (creator ? (creator.get("tenantName") || creator.get("name") || creator.get("username")) : "Plataforma"),
+          creatorEmail: creator ? (creator.get("email") || "") : "",
+          tenantStatus: creator ? (creator.get("tenantStatus") || "active") : "active",
+          createdAt: ev.createdAt ? ev.createdAt.toISOString() : null,
+        };
+      }),
+    };
+  } catch (error) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao listar eventos para moderação: " + error.message);
+  }
+});
+
+Parse.Cloud.define("inspectEventForModeration", async (request) => {
+  const adminUser = await resolveAdminUser(request);
+  if (!adminUser) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a administradores da plataforma.");
+  const { eventId } = request.params;
+  if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
+
+  try {
+    const Event = Parse.Object.extend("Event");
+    const ev = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+
+    const evPointer = new Event();
+    evPointer.id = eventId;
+
+    const pQ1 = new Parse.Query("Phase").equalTo("event", evPointer);
+    const pQ2 = new Parse.Query("Phase").equalTo("eventId", eventId);
+    const phases = await Parse.Query.or(pQ1, pQ2).ascending("order").find({ useMasterKey: true });
+
+    const eQ1 = new Parse.Query("Enigma").equalTo("event", evPointer);
+    const eQ2 = new Parse.Query("Enigma").equalTo("eventId", eventId);
+    const enigmas = await Parse.Query.or(eQ1, eQ2).ascending("order").find({ useMasterKey: true });
+
+    return {
+      success: true,
+      event: {
+        objectId: ev.id,
+        title: ev.get("title") || ev.get("name") || "Evento",
+        description: ev.get("description") || "",
+        location: ev.get("location") || "",
+        eventType: ev.get("eventType") || "classic",
+        status: ev.get("status") || "draft",
+        moderationStatus: ev.get("moderationStatus") || "approved",
+        moderationNotes: ev.get("moderationNotes") || "",
+      },
+      phases: phases.map((p) => ({
+        objectId: p.id,
+        title: p.get("title") || `Fase ${p.get("order") || 1}`,
+        order: p.get("order") || 1,
+        isBlocked: p.get("isBlocked") === true,
+      })),
+      enigmas: enigmas.map((e) => ({
+        objectId: e.id,
+        phaseId: e.get("phaseId") || (e.get("phase") ? e.get("phase").id : null),
+        order: e.get("order") || 1,
+        title: e.get("title") || "",
+        instruction: e.get("instruction") || "",
+        type: e.get("type") || "text",
+        difficulty: e.get("difficulty") || "MÉDIA",
+        prize: e.get("prize") || "0",
+        hasAr: e.get("hasAr") === true || e.get("hasCompass") === true,
+        hasMap: e.get("hasMap") === true,
+        hasRadar: e.get("hasRadar") === true,
+        compassCoords: e.get("compassCoords") || "",
+      })),
+    };
+  } catch (error) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao inspecionar evento: " + error.message);
+  }
+});
+
+Parse.Cloud.define("moderateEvent", async (request) => {
+  const adminUser = await resolveAdminUser(request);
+  if (!adminUser) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a administradores da plataforma.");
+  const admin = adminUser instanceof Parse.User ? adminUser : (request.user || adminUser);
+  const { eventId, moderationStatus, moderationNotes, newStatus } = request.params;
+  if (!eventId || !moderationStatus) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId e moderationStatus são obrigatórios.");
+
+  try {
+    const Event = Parse.Object.extend("Event");
+    const ev = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+
+    ev.set("moderationStatus", moderationStatus);
+    ev.set("moderationNotes", moderationNotes || "");
+    ev.set("moderatedAt", new Date());
+    if (admin && admin.id) ev.set("moderatedBy", admin.id);
+
+    if (moderationStatus === "rejected" || moderationStatus === "suspended") {
+      ev.set("status", "draft");
+    } else if (newStatus) {
+      ev.set("status", newStatus);
+    }
+
+    await ev.save(null, { useMasterKey: true });
+    return { success: true, moderationStatus, status: ev.get("status") };
+  } catch (error) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro na moderação do evento: " + error.message);
+  }
+});
+
+Parse.Cloud.define("listTenants", async (request) => {
+  const adminUser = await resolveAdminUser(request);
+  if (!adminUser) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a administradores da plataforma.");
+
+  try {
+    const userQuery = new Parse.Query(Parse.User);
+    userQuery.limit(1000);
+    const allUsers = await userQuery.find({ useMasterKey: true });
+
+    const eventQuery = new Parse.Query("Event");
+    eventQuery.limit(1000);
+    const allEvents = await eventQuery.find({ useMasterKey: true });
+
+    const statsByCreator = {};
+    for (const ev of allEvents) {
+      const cid = ev.get("creatorId") || ev.get("ownerId");
+      if (!cid) continue;
+      if (!statsByCreator[cid]) {
+        statsByCreator[cid] = { totalEvents: 0, openEvents: 0, totalPlayers: 0 };
+      }
+      statsByCreator[cid].totalEvents += 1;
+      if (ev.get("status") === "open") statsByCreator[cid].openEvents += 1;
+      statsByCreator[cid].totalPlayers += ev.get("playerCount") || 0;
+    }
+
+    const tenants = allUsers
+      .filter((u) => {
+        const role = (u.get("role") || "player").toLowerCase();
+        return role === "creator" || u.get("isAdmin") === true || role === "admin" || !!statsByCreator[u.id];
+      })
+      .map((u) => {
+        const st = statsByCreator[u.id] || { totalEvents: 0, openEvents: 0, totalPlayers: 0 };
+        return {
+          objectId: u.id,
+          name: u.get("name") || u.get("username") || "Criador",
+          email: u.get("email") || "",
+          role: u.get("role") || "player",
+          isAdmin: u.get("isAdmin") === true,
+          tenantId: u.get("tenantId") || u.id,
+          tenantName: u.get("tenantName") || u.get("name") || "Organização",
+          tenantStatus: u.get("tenantStatus") || "active",
+          commissionRate: u.get("commissionRate") ?? 10,
+          maxActiveEvents: u.get("maxActiveEvents") ?? 10,
+          tenantNotes: u.get("tenantNotes") || "",
+          totalEvents: st.totalEvents,
+          openEvents: st.openEvents,
+          totalPlayers: st.totalPlayers,
+          createdAt: u.createdAt ? u.createdAt.toISOString() : null,
+        };
+      });
+
+    return { success: true, tenants };
+  } catch (error) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao listar tenants: " + error.message);
+  }
+});
+
+Parse.Cloud.define("updateTenantConfig", async (request) => {
+  const adminUser = await resolveAdminUser(request);
+  if (!adminUser) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a administradores da plataforma.");
+  const { userId, email, tenantId, tenantName, tenantStatus, commissionRate, maxActiveEvents, tenantNotes, role, pauseEventsOnSuspend } = request.params;
+
+  try {
+    let targetUser;
+    if (userId) {
+      targetUser = await new Parse.Query(Parse.User).get(userId, { useMasterKey: true });
+    } else if (email) {
+      const q = new Parse.Query(Parse.User);
+      q.equalTo("email", String(email).trim().toLowerCase());
+      targetUser = await q.first({ useMasterKey: true });
+      if (!targetUser) {
+        const q2 = new Parse.Query(Parse.User);
+        q2.equalTo("username", String(email).trim());
+        targetUser = await q2.first({ useMasterKey: true });
+      }
+    }
+
+    if (!targetUser) throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, "Usuário/Criador não encontrado.");
+
+    if (role) targetUser.set("role", role);
+    else if ((targetUser.get("role") || "player") === "player") targetUser.set("role", "creator");
+
+    if (tenantId !== undefined && String(tenantId).trim().length > 0) {
+      targetUser.set("tenantId", String(tenantId).trim().toUpperCase());
+    } else if (!targetUser.get("tenantId")) {
+      targetUser.set("tenantId", `TENANT-${targetUser.id.substring(0, 6).toUpperCase()}`);
+    }
+
+    if (tenantName !== undefined) targetUser.set("tenantName", String(tenantName).trim());
+    if (tenantStatus !== undefined) targetUser.set("tenantStatus", tenantStatus);
+    if (commissionRate !== undefined) targetUser.set("commissionRate", Number(commissionRate));
+    if (maxActiveEvents !== undefined) targetUser.set("maxActiveEvents", parseInt(maxActiveEvents, 10) || 10);
+    if (tenantNotes !== undefined) targetUser.set("tenantNotes", String(tenantNotes));
+
+    await targetUser.save(null, { useMasterKey: true });
+
+    if (tenantStatus === "suspended" && pauseEventsOnSuspend === true) {
+      const evQ1 = new Parse.Query("Event").equalTo("creatorId", targetUser.id);
+      const evQ2 = new Parse.Query("Event").equalTo("ownerId", targetUser.id);
+      const evs = await Parse.Query.or(evQ1, evQ2).equalTo("status", "open").find({ useMasterKey: true });
+      for (const ev of evs) {
+        ev.set("status", "draft");
+        ev.set("moderationStatus", "suspended");
+        ev.set("moderationNotes", "Pausado automaticamente por suspensão do tenant.");
+        await ev.save(null, { useMasterKey: true });
+      }
+    }
+
+    return {
+      success: true,
+      tenantId: targetUser.get("tenantId"),
+      tenantStatus: targetUser.get("tenantStatus") || "active",
+    };
+  } catch (error) {
+    if (error instanceof Parse.Error) throw error;
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao configurar tenant: " + error.message);
+  }
+});
+
+// =============================================================================
+// STUDIO CREATOR: DUPLICAÇÃO, ANALYTICS & REENVIO PARA MODERAÇÃO
+// =============================================================================
+
+Parse.Cloud.define("duplicateEvent", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
+
+  const { eventId, newTitle } = request.params;
+  if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId é obrigatório.");
+
+  try {
+    const Event = Parse.Object.extend("Event");
+    const srcEvent = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, srcEvent);
+
+    if (!isAdminUser(user, request)) {
+      const maxActive = user.get("maxActiveEvents") ?? 10;
+      const countQ = new Parse.Query(Event);
+      countQ.equalTo("creatorId", user.id);
+      const existingCount = await countQ.count({ useMasterKey: true });
+      if (existingCount >= maxActive) {
+        throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, `Limite de ${maxActive} eventos atingido para este tenant.`);
+      }
+    }
+
+    const baseTitle = newTitle && String(newTitle).trim().length > 0
+      ? String(newTitle).trim()
+      : `${srcEvent.get("name") || srcEvent.get("title") || "Evento"} (Cópia)`;
+
+    const newEvent = new Event();
+    const copyEventFields = [
+      "description", "fullDescription", "location", "prize", "prizePool", "price",
+      "icon", "startDate", "eventType", "prizeType", "prizeImageUrl", "difficulty"
+    ];
+    copyEventFields.forEach((f) => {
+      const val = srcEvent.get(f);
+      if (val !== undefined) newEvent.set(f, val);
+    });
+    newEvent.set("name", baseTitle);
+    newEvent.set("title", baseTitle);
+    newEvent.set("status", "draft");
+    newEvent.set("playerCount", 0);
+    newEvent.set("moderationStatus", "approved");
+    stampTenantFields(newEvent, user);
+    await newEvent.save(null, { useMasterKey: true });
+
+    // Clonar fases
+    const Phase = Parse.Object.extend("Phase");
+    const pQ1 = new Parse.Query(Phase).equalTo("event", srcEvent);
+    const pQ2 = new Parse.Query(Phase).equalTo("eventId", eventId);
+    const srcPhases = await Parse.Query.or(pQ1, pQ2).ascending("order").find({ useMasterKey: true });
+
+    const phaseMap = {};
+    for (const p of srcPhases) {
+      const np = new Phase();
+      np.set("title", p.get("title") || "Fase");
+      np.set("order", p.get("order") || 1);
+      np.set("event", newEvent);
+      np.set("eventId", newEvent.id);
+      stampTenantFields(np, user);
+      await np.save(null, { useMasterKey: true });
+      phaseMap[p.id] = np;
+    }
+
+    // Clonar enigmas e dicas vinculadas
+    const Enigma = Parse.Object.extend("Enigma");
+    const eQ1 = new Parse.Query(Enigma).equalTo("event", srcEvent);
+    const eQ2 = new Parse.Query(Enigma).equalTo("eventId", eventId);
+    const srcEnigmas = await Parse.Query.or(eQ1, eQ2).ascending("order").find({ useMasterKey: true });
+
+    const Hint = Parse.Object.extend("Hint");
+    const copyEnigmaFields = [
+      "title", "instruction", "type", "code", "acceptedAnswers", "imageUrl", "audioUrl",
+      "location", "prize", "order", "difficulty", "icon", "characteristics",
+      "hasAr", "arPrice", "arCoords", "hasCompass", "hasMap", "hasRadar", "compassPrice", "mapPrice", "radarPrice",
+      "compassDuration", "compassCoords", "mapCoords", "radarCoords",
+      "enableToolTimer", "enableFakeTargets"
+    ];
+
+    for (const e of srcEnigmas) {
+      const ne = new Enigma();
+      copyEnigmaFields.forEach((f) => {
+        const val = e.get(f);
+        if (val !== undefined) ne.set(f, val);
+      });
+      ne.set("event", newEvent);
+      ne.set("eventId", newEvent.id);
+      const oldPhaseId = e.get("phaseId") || (e.get("phase") ? e.get("phase").id : null);
+      if (oldPhaseId && phaseMap[oldPhaseId]) {
+        ne.set("phase", phaseMap[oldPhaseId]);
+        ne.set("phaseId", phaseMap[oldPhaseId].id);
+      }
+      ne.set("status", "open");
+      ne.set("solveCount", 0);
+      ne.set("wrongAttemptsTotal", 0);
+      ne.set("linkedHints", []);
+      stampTenantFields(ne, user);
+      await ne.save(null, { useMasterKey: true });
+
+      const oldLinkedHints = e.get("linkedHints") || [];
+      const hQ1 = new Parse.Query(Hint).equalTo("linkedEnigmaId", e.id);
+      let srcHints = [];
+      if (Array.isArray(oldLinkedHints) && oldLinkedHints.length > 0) {
+        const hQ2 = new Parse.Query(Hint).containedIn("objectId", oldLinkedHints);
+        srcHints = await Parse.Query.or(hQ1, hQ2).find({ useMasterKey: true });
+      } else {
+        srcHints = await hQ1.find({ useMasterKey: true });
+      }
+
+      const newHintIds = [];
+      for (const h of srcHints) {
+        const nh = new Hint();
+        ["title", "type", "data", "price", "order", "description"].forEach((f) => {
+          const val = h.get(f);
+          if (val !== undefined) nh.set(f, val);
+        });
+        nh.set("linkedEnigmaId", ne.id);
+        nh.set("linkedEventId", newEvent.id);
+        nh.set("linkedEventName", baseTitle);
+        stampTenantFields(nh, user);
+        await nh.save(null, { useMasterKey: true });
+        newHintIds.push(nh.id);
+      }
+
+      if (newHintIds.length > 0) {
+        ne.set("linkedHints", newHintIds);
+        await ne.save(null, { useMasterKey: true });
+      }
+    }
+
+    return {
+      success: true,
+      eventId: newEvent.id,
+      title: baseTitle,
+      phasesCloned: srcPhases.length,
+      enigmasCloned: srcEnigmas.length,
+    };
+  } catch (error) {
+    if (error instanceof Parse.Error) throw error;
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao duplicar evento: " + error.message);
+  }
+});
+
+Parse.Cloud.define("getCreatorEventAnalytics", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
+
+  const { eventId } = request.params;
+  if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId é obrigatório.");
+
+  try {
+    const Event = Parse.Object.extend("Event");
+    const event = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, event);
+
+    let commissionRate = user.get("commissionRate") ?? 10;
+    const creatorId = event.get("creatorId") || event.get("ownerId");
+    if (creatorId) {
+      try {
+        const creatorObj = await new Parse.Query(Parse.User).get(creatorId, { useMasterKey: true });
+        if (creatorObj && creatorObj.get("commissionRate") !== undefined) {
+          commissionRate = Number(creatorObj.get("commissionRate"));
+        }
+      } catch (_) {}
+    }
+
+    const Enigma = Parse.Object.extend("Enigma");
+    const eQ1 = new Parse.Query(Enigma).equalTo("event", event);
+    const eQ2 = new Parse.Query(Enigma).equalTo("eventId", eventId);
+    const enigmas = await Parse.Query.or(eQ1, eQ2).ascending("order").find({ useMasterKey: true });
+
+    const completions = await new Parse.Query(Parse.User)
+      .equalTo(`events.${eventId}.isCompleted`, true)
+      .count({ useMasterKey: true })
+      .catch(() => 0);
+
+    const playerCount = event.get("playerCount") || 0;
+    const ticketPrice = parseMoney(event.get("price"));
+    const grossRevenue = Number((playerCount * ticketPrice).toFixed(2));
+    const platformFee = Number((grossRevenue * (commissionRate / 100)).toFixed(2));
+    const netRevenue = Number((grossRevenue - platformFee).toFixed(2));
+
+    let totalSolves = 0;
+    let totalWrongAttempts = 0;
+    const perEnigma = enigmas.map((e, idx) => {
+      const solveCount = e.get("solveCount") || 0;
+      const wrongAttemptsTotal = e.get("wrongAttemptsTotal") || 0;
+      totalSolves += solveCount;
+      totalWrongAttempts += wrongAttemptsTotal;
+      return {
+        id: e.id,
+        order: e.get("order") ?? (idx + 1),
+        title: e.get("title") || `Enigma #${idx + 1}`,
+        type: e.get("type") || "text",
+        difficulty: e.get("difficulty") || "Média",
+        solveCount,
+        wrongAttemptsTotal,
+        linkedHintsCount: (e.get("linkedHints") || []).length,
+      };
+    });
+
+    return {
+      success: true,
+      eventId: event.id,
+      moderationStatus: event.get("moderationStatus") || "approved",
+      moderationNotes: event.get("moderationNotes") || "",
+      playerCount,
+      completions: completions > 0 ? completions : (event.get("winnerId") ? 1 : 0),
+      ticketPrice,
+      commissionRate,
+      grossRevenue,
+      platformFee,
+      netRevenue,
+      totalSolves,
+      totalWrongAttempts,
+      perEnigma,
+    };
+  } catch (error) {
+    if (error instanceof Parse.Error) throw error;
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao calcular métricas do evento: " + error.message);
+  }
+});
+
+Parse.Cloud.define("getCreatorProfileSummary", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+
+  try {
+    await user.fetch({ useMasterKey: true });
+    const tenantId = getEffectiveTenantId(user);
+    const commissionRate = Number(user.get("commissionRate") ?? 10);
+    const maxActiveEvents = user.get("maxActiveEvents") ?? 10;
+
+    const Event = Parse.Object.extend("Event");
+    let query = new Parse.Query(Event);
+    if (!isAdminUser(user, request)) {
+      const q1 = new Parse.Query(Event).equalTo("creatorId", user.id);
+      const q2 = new Parse.Query(Event).equalTo("ownerId", user.id);
+      const q3 = new Parse.Query(Event).equalTo("tenantId", tenantId);
+      query = Parse.Query.or(q1, q2, q3);
+    }
+    query.limit(200);
+    const events = await query.find({ useMasterKey: true });
+
+    let activeEvents = 0;
+    let totalPlayers = 0;
+    let grossRevenue = 0;
+
+    for (const ev of events) {
+      if (ev.get("status") === "open") activeEvents += 1;
+      const players = ev.get("playerCount") || 0;
+      const price = parseMoney(ev.get("price"));
+      totalPlayers += players;
+      grossRevenue += players * price;
+    }
+
+    grossRevenue = Number(grossRevenue.toFixed(2));
+    const platformFee = Number((grossRevenue * (commissionRate / 100)).toFixed(2));
+    const netRevenue = Number((grossRevenue - platformFee).toFixed(2));
+
+    return {
+      success: true,
+      tenantId,
+      tenantName: user.get("tenantName") || user.get("name") || "Estúdio Independente",
+      tenantStatus: user.get("tenantStatus") || "active",
+      commissionRate,
+      maxActiveEvents,
+      totalEvents: events.length,
+      activeEvents,
+      totalPlayers,
+      grossRevenue,
+      platformFee,
+      netRevenue,
+    };
+  } catch (error) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao carregar resumo do criador: " + error.message);
+  }
+});
+
+Parse.Cloud.define("resubmitEventForReview", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  assertCreatorActive(user, request);
+
+  const { eventId, notes } = request.params;
+  if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId é obrigatório.");
+
+  try {
+    const Event = Parse.Object.extend("Event");
+    const event = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+    assertTenantOwnership(user, request, event);
+
+    event.set("moderationStatus", "pending_review");
+    if (notes && String(notes).trim().length > 0) {
+      event.set("moderationNotes", `Reenviado pelo criador: ${String(notes).trim()}`);
+    } else {
+      event.set("moderationNotes", "Evento ajustado e reenviado para revisão.");
+    }
+    await event.save(null, { useMasterKey: true });
+    return { success: true, moderationStatus: "pending_review" };
+  } catch (error) {
+    if (error instanceof Parse.Error) throw error;
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao reenviar evento: " + error.message);
   }
 });

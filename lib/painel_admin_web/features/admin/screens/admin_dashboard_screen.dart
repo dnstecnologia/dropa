@@ -127,8 +127,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               color: AppColors.verdeVale,
               title: 'Nenhuma Caçada Ativa no Momento',
               message:
-                  'Não há eventos com status aberto no servidor. Inicie ou publique um novo evento.',
-              actionLabel: 'Criar Evento',
+                  'Não há eventos com status aberto no servidor. Revise a fila de moderação ou aguarde publicação pelo Studio Creator.',
+              actionLabel: 'Moderar Eventos',
               onAction: () => widget.onNavigateTab?.call(1),
             ),
 
@@ -402,14 +402,14 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
           runSpacing: 6,
           children: [
             _buildQuickActionButton(
-              icon: FontAwesomeIcons.plus,
-              label: 'Novo Evento',
+              icon: FontAwesomeIcons.scaleBalanced,
+              label: 'Moderar Eventos',
               onTap: () => widget.onNavigateTab?.call(1),
             ),
             _buildQuickActionButton(
-              icon: FontAwesomeIcons.puzzlePiece,
-              label: 'Gerenciar Enigmas & Fases',
-              onTap: () => widget.onNavigateTab?.call(1),
+              icon: FontAwesomeIcons.buildingUser,
+              label: 'Tenants & Criadores',
+              onTap: () => widget.onNavigateTab?.call(7),
             ),
             _buildQuickActionButton(
               icon: FontAwesomeIcons.image,

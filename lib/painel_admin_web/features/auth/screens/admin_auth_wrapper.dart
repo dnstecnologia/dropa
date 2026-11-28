@@ -20,19 +20,17 @@ class AdminAuthWrapper extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authStateProvider);
+    final authRepo = ref.read(authRepositoryProvider);
 
     return authState.when(
       data: (user) {
         if (user != null) {
-          final isAdmin = user.get<bool>('isAdmin') ?? false;
-          final role = user.get<String>('role') ?? 'player';
-
-          if (isAdmin || role == 'admin' || role == 'creator') {
+          if (authRepo.isPlatformAdmin(user)) {
             return const MainAdminScreen();
           } else {
             return const LoginScreen(
               initialErrorMessage:
-                  'Acesso Restrito: Esta conta não possui privilégios de administrador.',
+                  'Acesso Restrito: Backoffice exclusivo para administradores da plataforma. Criadores devem usar o Studio Creator Mobile.',
             );
           }
         }

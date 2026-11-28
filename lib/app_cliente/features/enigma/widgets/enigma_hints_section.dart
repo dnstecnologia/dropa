@@ -9,8 +9,8 @@ import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_dialogs.dart'
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_hint_dialog.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
-/// Seção de pistas e instrumentos: limpa, compacta e sem caixas excessivas.
-class EnigmaHintsSection extends StatelessWidget {
+/// Seção de pistas e instrumentos: recolhida por padrão (acordeão minimalista).
+class EnigmaHintsSection extends StatefulWidget {
   final EnigmaController controller;
   final VoidCallback onShake;
   final VoidCallback onEnigmaSolved;
@@ -23,9 +23,20 @@ class EnigmaHintsSection extends StatelessWidget {
   });
 
   @override
+  State<EnigmaHintsSection> createState() => _EnigmaHintsSectionState();
+}
+
+class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
+  bool _isExpanded = false;
+
+  EnigmaController get controller => widget.controller;
+  VoidCallback get onShake => widget.onShake;
+  VoidCallback get onEnigmaSolved => widget.onEnigmaSolved;
+
+  @override
   Widget build(BuildContext context) {
     final enigma = controller.currentEnigma;
-    final hasTools = enigma.hasMap || enigma.hasCompass || enigma.hasRadar;
+    final hasTools = controller.hasAnyCreatorEnabledTool;
     final hasHints = controller.hintsList.isNotEmpty;
 
     if (!hasHints && !hasTools && !controller.isLoadingHints) {
@@ -35,49 +46,83 @@ class EnigmaHintsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Cabeçalho da Seção (Discreto)
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
+        // Cabeçalho Retrátil da Seção (Acordeão Minimalista)
+        GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() => _isExpanded = !_isExpanded);
+          },
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: const Color(0xFF131D24),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: Colors.white.withValues(alpha: 0.08),
+                width: 1,
+              ),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const FaIcon(
-                  FontAwesomeIcons.fire,
-                  color: AppColors.amareloVale,
-                  size: 11,
+                Row(
+                  children: [
+                    const FaIcon(
+                      FontAwesomeIcons.fire,
+                      color: AppColors.amareloVale,
+                      size: 11,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      'SEGREDOS & PISTAS',
+                      style: GoogleFonts.cinzel(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.8,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  'SEGREDOS & PISTAS',
-                  style: GoogleFonts.cinzel(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (hasHints)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF0F171B),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.08),
+                          ),
+                        ),
+                        child: Text(
+                          '${controller.hintsList.length} ${controller.hintsList.length == 1 ? "PISTA" : "PISTAS"}',
+                          style: GoogleFonts.inter(
+                            color: AppColors.amareloVale,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(width: 8),
+                    FaIcon(
+                      _isExpanded
+                          ? FontAwesomeIcons.chevronUp
+                          : FontAwesomeIcons.chevronDown,
+                      color: AppColors.cinzaMedio,
+                      size: 11,
+                    ),
+                  ],
                 ),
               ],
             ),
-            if (hasHints)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF131D24),
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-                ),
-                child: Text(
-                  '${controller.hintsList.length} ${controller.hintsList.length == 1 ? "PISTA" : "PISTAS"}',
-                  style: GoogleFonts.cinzel(
-                    color: AppColors.amareloVale,
-                    fontSize: 9,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-          ],
+          ),
         ),
 
+        if (_isExpanded) ...[
         const SizedBox(height: 10),
 
         // Estado de Carregamento
@@ -105,7 +150,12 @@ class EnigmaHintsSection extends StatelessWidget {
           ...controller.hintsList.asMap().entries.map((entry) {
             final int index = entry.key;
             final hint = entry.value;
-            final isPurchased = controller.hintsPurchased.contains(hint.objectId);
+            final int hintOrder = hint.get<num>('order')?.toInt() ?? (index + 1);
+            final String customTitle =
+                (hint.get<String>('title') ?? '').trim();
+            final isPurchased =
+                controller.hintsPurchased.contains(hint.objectId) ||
+                controller.hintsPurchased.contains(enigma.id);
             final price = hint.get<num>('price')?.toDouble() ?? 0.0;
 
             if (isPurchased || price <= 0.0) {
@@ -134,7 +184,7 @@ class EnigmaHintsSection extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'SEGREDO REVELADO',
+                            'PISTA #$hintOrder • REVELADA',
                             style: GoogleFonts.cinzel(
                               color: AppColors.verdeVale,
                               fontSize: 10.5,
@@ -142,7 +192,9 @@ class EnigmaHintsSection extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            hint.get<String>('title') ?? 'Pista disponível para leitura',
+                            customTitle.isNotEmpty
+                                ? customTitle
+                                : 'Pista disponível para leitura',
                             style: GoogleFonts.poppins(
                               color: Colors.white70,
                               fontSize: 11,
@@ -207,7 +259,7 @@ class EnigmaHintsSection extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'PERGAMINHO LACRADO',
+                          'PERGAMINHO #$hintOrder',
                           style: GoogleFonts.cinzel(
                             color: Colors.white,
                             fontSize: 10.5,
@@ -215,11 +267,15 @@ class EnigmaHintsSection extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'Desbloqueie para revelar a pista',
+                          customTitle.isNotEmpty
+                              ? customTitle
+                              : 'Desbloqueie para revelar a pista',
                           style: GoogleFonts.poppins(
                             color: AppColors.cinzaMedio,
                             fontSize: 11,
                           ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
@@ -276,27 +332,28 @@ class EnigmaHintsSection extends StatelessWidget {
             ).animate().fadeIn(duration: 300.ms, delay: (index * 60).ms);
           }),
 
-        // Instrumentos Rápidos (Mapa, Bússola, Radar)
+        // Instrumentos Rápidos (AR, Radar, Mapa — somente ativados pelo criador)
         if (hasTools) ...[
           const SizedBox(height: 6),
           Row(
             children: [
-              if (enigma.hasCompass)
+              if (controller.arEnabled)
                 Expanded(
                   child: _buildToolChip(
                     context: context,
-                    title: 'BÚSSOLA',
-                    icon: FontAwesomeIcons.compass,
+                    title: 'VISÃO AR',
+                    icon: FontAwesomeIcons.eye,
                     color: AppColors.amareloVale,
-                    isPurchased: controller.hasCompass,
-                    price: controller.compassPrice,
+                    isPurchased: controller.hasAr,
+                    price: controller.arPrice,
                     tabIndex: 1,
-                    toolKey: 'compass',
+                    toolKey: 'ar',
                   ),
                 ),
-              if (enigma.hasCompass && (enigma.hasRadar || enigma.hasMap))
+              if (controller.arEnabled &&
+                  (controller.radarEnabled || controller.mapEnabled))
                 const SizedBox(width: 6),
-              if (enigma.hasRadar)
+              if (controller.radarEnabled)
                 Expanded(
                   child: _buildToolChip(
                     context: context,
@@ -304,14 +361,14 @@ class EnigmaHintsSection extends StatelessWidget {
                     icon: FontAwesomeIcons.satelliteDish,
                     color: AppColors.verdeVale,
                     isPurchased: controller.hasRadar,
-                    price: enigma.radarPrice,
+                    price: controller.radarPrice,
                     tabIndex: 2,
                     toolKey: 'radar',
                   ),
                 ),
-              if (enigma.hasRadar && enigma.hasMap)
+              if (controller.radarEnabled && controller.mapEnabled)
                 const SizedBox(width: 6),
-              if (enigma.hasMap)
+              if (controller.mapEnabled)
                 Expanded(
                   child: _buildToolChip(
                     context: context,
@@ -319,13 +376,14 @@ class EnigmaHintsSection extends StatelessWidget {
                     icon: FontAwesomeIcons.mapLocationDot,
                     color: AppColors.verdeVale,
                     isPurchased: controller.hasMap,
-                    price: enigma.mapPrice,
+                    price: controller.mapPrice,
                     tabIndex: 3,
                     toolKey: 'map',
                   ),
                 ),
             ],
           ),
+        ],
         ],
       ],
     );

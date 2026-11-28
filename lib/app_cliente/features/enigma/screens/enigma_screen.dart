@@ -38,13 +38,14 @@ class EnigmaScreen extends StatefulWidget {
 }
 
 class _EnigmaScreenState extends State<EnigmaScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   late final EnigmaController _controller;
   late final AnimationController _shakeController;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _controller = EnigmaController(
       event: widget.event,
       phase: widget.phase,
@@ -70,7 +71,19 @@ class _EnigmaScreenState extends State<EnigmaScreen>
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _controller.pauseGps();
+    } else if (state == AppLifecycleState.resumed && mounted) {
+      _controller.resumeGps(context);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _shakeController.dispose();
     _controller.dispose();
     super.dispose();
@@ -134,6 +147,58 @@ class _EnigmaScreenState extends State<EnigmaScreen>
                     SliverToBoxAdapter(
                       child: EnigmaHeader(controller: _controller),
                     ),
+
+                    if (_controller.isOfflineMode ||
+                        (_controller.wrongAttempts > 0 && !_controller.isBlocked))
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF131D24),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.08),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                FaIcon(
+                                  _controller.isOfflineMode
+                                      ? FontAwesomeIcons.cloudArrowDown
+                                      : FontAwesomeIcons.shieldHalved,
+                                  size: 11,
+                                  color: AppColors.amareloVale,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    [
+                                      if (_controller.isOfflineMode)
+                                        'Modo Offline (cache local)',
+                                      if (_controller.wrongAttempts > 0 &&
+                                          !_controller.isBlocked)
+                                        'Tentativas antes da pausa: ${3 - _controller.wrongAttempts}/3',
+                                    ].join('  •  '),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: Colors.white70,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
 
                     // 2. Conteúdo Principal (Códice, Validação & Pistas)
                     SliverToBoxAdapter(
