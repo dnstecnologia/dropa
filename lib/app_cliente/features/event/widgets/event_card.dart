@@ -16,12 +16,14 @@ class EventCard extends ConsumerStatefulWidget {
   final EventModel event;
   final Map<String, dynamic> playerData;
   final VoidCallback onReturn;
+  final bool isGridCompact;
 
   const EventCard({
     super.key,
     required this.event,
     required this.playerData,
     required this.onReturn,
+    this.isGridCompact = false,
   });
 
   @override
@@ -116,7 +118,9 @@ class _EventCardState extends ConsumerState<EventCard> {
         duration: const Duration(milliseconds: 140),
         curve: Curves.easeOut,
         child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+          margin: widget.isGridCompact
+              ? EdgeInsets.zero
+              : const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
@@ -127,32 +131,47 @@ class _EventCardState extends ConsumerState<EventCard> {
                 Color(0xFF0D1419),
               ],
             ),
-            borderRadius: BorderRadius.circular(26),
+            borderRadius: BorderRadius.circular(widget.isGridCompact ? 18 : 26),
             border: Border.all(
               color: event.status == 'open'
                   ? AppColors.verdeVale.withValues(alpha: 0.48)
                   : const Color(0xFF1E3A45),
-              width: 1.4,
+              width: widget.isGridCompact ? 1.2 : 1.4,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.5),
-                blurRadius: 18,
-                offset: const Offset(0, 7),
+                color: Colors.black.withValues(alpha: widget.isGridCompact ? 0.38 : 0.5),
+                blurRadius: widget.isGridCompact ? 12 : 18,
+                offset: Offset(0, widget.isGridCompact ? 4 : 7),
               ),
               if (event.status == 'open')
                 BoxShadow(
                   color: AppColors.verdeVale.withValues(alpha: 0.14),
-                  blurRadius: 22,
+                  blurRadius: widget.isGridCompact ? 14 : 22,
                   spreadRadius: -2,
                   offset: const Offset(0, 4),
                 ),
             ],
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(25),
+            borderRadius: BorderRadius.circular(widget.isGridCompact ? 17 : 25),
             child: LayoutBuilder(
               builder: (context, cardConstraints) {
+                if (widget.isGridCompact) {
+                  return _buildGridCardBody(
+                    context,
+                    cardConstraints: cardConstraints,
+                    event: event,
+                    isClassic: isClassic,
+                    isObjeto: isObjeto,
+                    isFree: isFree,
+                    isSubscribed: isSubscribed,
+                    isExpressFindAndWin: isExpressFindAndWin,
+                    displayTitle: displayTitle,
+                    displayLocation: displayLocation,
+                    creatorInstagram: creatorInstagram,
+                  );
+                }
                 final bool isCompact = cardConstraints.hasBoundedHeight &&
                     cardConstraints.maxHeight < 254;
                 final double verticalPad = isCompact ? 11.0 : 14.0;
@@ -566,6 +585,295 @@ class _EventCardState extends ConsumerState<EventCard> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildGridCardBody(
+    BuildContext context, {
+    required BoxConstraints cardConstraints,
+    required EventModel event,
+    required bool isClassic,
+    required bool isObjeto,
+    required bool isFree,
+    required bool isSubscribed,
+    required bool isExpressFindAndWin,
+    required String displayTitle,
+    required String displayLocation,
+    required String? creatorInstagram,
+  }) {
+    final bool isTight =
+        cardConstraints.hasBoundedHeight && cardConstraints.maxHeight < 156;
+    final String priceBadge = isSubscribed
+        ? 'ATIVO'
+        : (isFree
+            ? 'GRÁTIS'
+            : 'R\$${event.price.toStringAsFixed(event.price % 1 == 0 ? 0 : 2).replaceAll('.', ',')}');
+
+    final String ctaLabel = isSubscribed
+        ? 'CONTINUAR'
+        : (isExpressFindAndWin
+            ? 'CAÇAR'
+            : (isFree ? 'RESGATAR' : 'ENTRAR'));
+
+    return Stack(
+      children: [
+        Positioned(
+          right: -18,
+          top: -18,
+          child: Container(
+            width: 90,
+            height: 90,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [
+                  AppColors.amareloVale.withValues(alpha: 0.12),
+                  Colors.transparent,
+                ],
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.all(isTight ? 8.0 : 11.0),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              // Topo compacto: modalidade + badge de status/preço
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0C242C),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFF00A4B4).withValues(alpha: 0.45),
+                          width: 0.9,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FaIcon(
+                            isClassic
+                                ? FontAwesomeIcons.trophy
+                                : FontAwesomeIcons.bolt,
+                            size: 8.5,
+                            color: const Color(0xFF00A4B4),
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              isClassic ? 'CLASSIC' : 'ACHE',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cinzel(
+                                color: const Color(0xFF00A4B4),
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: (isSubscribed || isFree)
+                            ? const Color(0xFF9DF7C3).withValues(alpha: 0.4)
+                            : AppColors.amareloVale.withValues(alpha: 0.4),
+                        width: 0.9,
+                      ),
+                    ),
+                    child: Text(
+                      priceBadge,
+                      style: GoogleFonts.orbitron(
+                        color: (isSubscribed || isFree)
+                            ? const Color(0xFF9DF7C3)
+                            : AppColors.amareloVale,
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: isTight ? 4 : 7),
+
+              // Bloco central adaptativo (prêmio + título + local + @insta)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        FaIcon(
+                          isObjeto
+                              ? FontAwesomeIcons.gift
+                              : FontAwesomeIcons.coins,
+                          color: const Color(0xFFF3A522),
+                          size: isTight ? 11 : 12.5,
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: Text(
+                            event.prize,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cinzel(
+                              color: const Color(0xFFF3A522),
+                              fontSize: isTight ? 12.5 : 14,
+                              fontWeight: FontWeight.w900,
+                              height: 1.1,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: isTight ? 3 : 4),
+                    Text(
+                      displayTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.cinzel(
+                        color: Colors.white,
+                        fontSize: isTight ? 11 : 12,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        const FaIcon(
+                          FontAwesomeIcons.locationDot,
+                          color: Color(0xFF00A4B4),
+                          size: 9.5,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            displayLocation,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFF9FB0BC),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (!isTight && creatorInstagram != null) ...[
+                      const SizedBox(height: 4),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _openCreatorInstagram(creatorInstagram),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const FaIcon(
+                              FontAwesomeIcons.instagram,
+                              color: Color(0xFFF77737),
+                              size: 9.5,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                creatorInstagram,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  color: Colors.white70,
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+
+              SizedBox(height: isTight ? 3 : 6),
+
+              // Botão CTA compacto na base do card
+              Container(
+                height: isTight ? 26 : 31,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  gradient: AppColors.gradienteVerdeVale,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.16),
+                    width: 0.9,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_isLaunching)
+                      const SizedBox(
+                        width: 11,
+                        height: 11,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 1.8,
+                          color: Colors.white,
+                        ),
+                      )
+                    else ...[
+                      Flexible(
+                        child: Text(
+                          ctaLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cinzel(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.7,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 5),
+                      FaIcon(
+                        isSubscribed
+                            ? FontAwesomeIcons.play
+                            : FontAwesomeIcons.arrowRight,
+                        color: Colors.white,
+                        size: 9,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (event.status == 'closed')
+          Positioned.fill(child: _buildFinishedOverlay(context, event)),
+        if (event.status == 'dev')
+          Positioned.fill(child: _buildComingSoonOverlay()),
+      ],
     );
   }
 

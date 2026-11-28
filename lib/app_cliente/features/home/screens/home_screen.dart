@@ -541,11 +541,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             continueMissionStrip,
                             sectionHeader,
                             activeFilterPill,
-                            _buildEventsCarousel(
+                            _buildEventsSection(
                               events,
                               playerData,
                               context,
-                              maxCarouselHeight: 265,
+                              maxAreaHeight: 310,
+                              isFallbackScroll: true,
                             ),
                             const SizedBox(height: 12),
                           ],
@@ -557,6 +558,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
                 return RefreshIndicator(
                   onRefresh: _reloadData,
+                  notificationPredicate: (notification) =>
+                      notification.depth <= 1,
                   color: AppColors.verdeVale,
                   child: SingleChildScrollView(
                     physics: const AlwaysScrollableScrollPhysics(),
@@ -572,12 +575,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           Expanded(
                             child: LayoutBuilder(
                               builder: (context, carouselAreaConstraints) {
-                                return _buildEventsCarousel(
+                                return _buildEventsSection(
                                   events,
                                   playerData,
                                   context,
-                                  maxCarouselHeight:
+                                  maxAreaHeight:
                                       carouselAreaConstraints.maxHeight,
+                                  isFallbackScroll: false,
                                 );
                               },
                             ),
@@ -779,11 +783,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  Widget _buildEventsCarousel(
+  Widget _buildEventsSection(
     List<EventModel> events,
     Map<String, dynamic> playerData,
     BuildContext context, {
-    required double maxCarouselHeight,
+    required double maxAreaHeight,
+    required bool isFallbackScroll,
   }) {
     final filteredEvents = events.where((e) {
       if (_selectedFilter == 'free' && e.price > 0) return false;
@@ -883,10 +888,47 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       );
     }
 
+    // Mais de 3 eventos -> Grade 2x2 exibindo os 4 primeiros completos antes da rolagem
+    if (filteredEvents.length > 3) {
+      const double verticalGridPad = 10.0; // top: 2 + bottom: 8
+      const double rowSpacing = 10.0;
+      final double rowHeight = ((maxAreaHeight - verticalGridPad - rowSpacing) / 2)
+          .clamp(120.0, 210.0);
+
+      return GridView.builder(
+        key: ValueKey(
+          'events_grid_${_selectedFilter}_${_searchQuery}_${filteredEvents.length}',
+        ),
+        shrinkWrap: isFallbackScroll,
+        physics: isFallbackScroll
+            ? const NeverScrollableScrollPhysics()
+            : const BouncingScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+        itemCount: filteredEvents.length,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 10,
+          mainAxisSpacing: rowSpacing,
+          mainAxisExtent: rowHeight,
+        ),
+        itemBuilder: (context, index) {
+          return FadeTransition(
+            opacity: _fadeAnimation,
+            child: EventCard(
+              event: filteredEvents[index],
+              playerData: playerData,
+              onReturn: _reloadData,
+              isGridCompact: true,
+            ),
+          );
+        },
+      );
+    }
+
     final safeIndex = _currentCarouselIndex.clamp(0, filteredEvents.length - 1);
     final bool showDots = filteredEvents.length > 1;
     final double dotsReservedHeight = showDots ? 30.0 : 8.0;
-    final double cardHeight = (maxCarouselHeight - dotsReservedHeight).clamp(
+    final double cardHeight = (maxAreaHeight - dotsReservedHeight).clamp(
       198.0,
       306.0,
     );
