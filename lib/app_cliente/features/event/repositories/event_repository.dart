@@ -1,4 +1,5 @@
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+import 'package:oenigma/core/models/enigma_model.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/phase_model.dart';
 
@@ -108,6 +109,18 @@ class EventRepository {
       'eventId': eventId,
       'newStatus': newStatus,
     });
+  }
+
+  Future<List<EnigmaModel>> getSafeEventEnigmas(String eventId) async {
+    final result = await callFunction('getSafeEventEnigmas', {
+      'eventId': eventId,
+    });
+    if (result.result is List) {
+      return (result.result as List)
+          .map((item) => EnigmaModel.fromMap(Map<String, dynamic>.from(item as Map)))
+          .toList();
+    }
+    return [];
   }
 
   Future<Map<String, dynamic>> getFindAndWinStats(String eventId) async {

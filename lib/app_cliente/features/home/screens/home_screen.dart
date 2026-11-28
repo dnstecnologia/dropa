@@ -7,7 +7,7 @@ import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/login_screen.dart';
-import 'package:oenigma/app_cliente/features/event/screens/event_details_screen.dart';
+import 'package:oenigma/app_cliente/features/event/services/event_quick_navigator.dart';
 import 'package:oenigma/app_cliente/features/event/widgets/event_card.dart';
 import 'package:oenigma/app_cliente/features/home/providers/home_events_provider.dart';
 import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_credit_options_sheet.dart';
@@ -675,15 +675,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         onTap: () async {
           HapticFeedback.lightImpact();
           SoundService.playClick();
-          await Navigator.of(context).push(
-            MaterialPageRoute(
-              builder: (_) => EventDetailsScreen(
-                event: activeEvent,
-                playerData: playerData,
-              ),
-            ),
+          await EventQuickNavigator.openFromHome(
+            context,
+            ref,
+            event: activeEvent,
+            playerData: playerData,
+            onReturn: () {
+              if (mounted) _reloadData();
+            },
           );
-          if (mounted) _reloadData();
         },
         child: Container(
           height: 42,

@@ -44,6 +44,9 @@ class EnigmaController extends ChangeNotifier {
   int _wrongAttempts = 0;
   bool _isBlocked = false;
   Timer? _statusPollTimer;
+  Timer? _findAndWinRefreshTimer;
+  bool _disposed = false;
+  List<EnigmaModel> _findAndWinEnigmas = [];
 
   // Ferramentas e Dicas (Padrão: 15 minutos = 900s de uso ativo)
   bool _hasAr = false;
@@ -73,11 +76,20 @@ class EnigmaController extends ChangeNotifier {
     required this.event,
     required this.phase,
     required EnigmaModel initialEnigma,
+    List<EnigmaModel> findAndWinEnigmas = const [],
     EnigmaRepository? enigmaRepository,
     EventRepository? eventService,
   })  : _currentEnigma = initialEnigma,
+        _findAndWinEnigmas = List<EnigmaModel>.from(findAndWinEnigmas),
         _enigmaRepository = enigmaRepository ?? EnigmaRepository(),
-        _eventService = eventService ?? EventRepository();
+        _eventService = eventService ?? EventRepository() {
+    if (!isClassic && _findAndWinEnigmas.isEmpty) {
+      _findAndWinEnigmas = [initialEnigma];
+    }
+    if (!isClassic) {
+      _startFindAndWinPolling();
+    }
+  }
 
   // Getters de Estado
   EnigmaModel get currentEnigma => _currentEnigma;
@@ -129,6 +141,87 @@ class EnigmaController extends ChangeNotifier {
   bool get isActionReady => (!isGpsEnigma || _isNear) && !_isBlocked;
   bool get enableToolTimer => _currentEnigma.enableToolTimer;
   bool get enableFakeTargets => _currentEnigma.enableFakeTargets;
+
+  List<EnigmaModel> get findAndWinEnigmas => _findAndWinEnigmas;
+
+  List<EnigmaModel> get orderedFindAndWinEnigmas {
+    final copy = List<EnigmaModel>.from(_findAndWinEnigmas);
+    copy.sort((a, b) {
+      final aClosed = a.status == 'closed' ? 1 : 0;
+      final bClosed = b.status == 'closed' ? 1 : 0;
+      if (aClosed != bClosed) return aClosed.compareTo(bClosed);
+      return a.order.compareTo(b.order);
+    });
+    return copy;
+  }
+
+  bool get hasMultipleFindAndWinChests =>
+      !isClassic && _findAndWinEnigmas.length > 1;
+  int get availableFindAndWinCount =>
+      _findAndWinEnigmas.where((e) => e.status != 'closed').length;
+  int get totalFindAndWinCount => _findAndWinEnigmas.length;
+  double get remainingFindAndWinPrize => _findAndWinEnigmas
+      .where((e) => e.status != 'closed')
+      .fold(0.0, (sum, e) => sum + e.prize);
+
+  void _startFindAndWinPolling() {
+    _findAndWinRefreshTimer?.cancel();
+    refreshFindAndWinEnigmas();
+    _findAndWinRefreshTimer = Timer.periodic(
+      const Duration(seconds: 12),
+      (_) => refreshFindAndWinEnigmas(),
+    );
+  }
+
+  Future<void> refreshFindAndWinEnigmas() async {
+    if (_disposed || isClassic) return;
+    try {
+      final list = await _eventService.getSafeEventEnigmas(event.id);
+      if (_disposed || list.isEmpty) return;
+      _findAndWinEnigmas = list;
+      final updatedCurrent = list
+          .where((e) => e.id == _currentEnigma.id)
+          .firstOrNull;
+      if (updatedCurrent != null) {
+        _currentEnigma = updatedCurrent;
+      }
+      notifyListeners();
+    } catch (_) {}
+  }
+
+  Future<void> switchEnigma(EnigmaModel target, BuildContext context) async {
+    if (target.id == _currentEnigma.id) return;
+    if (target.status == 'closed') {
+      SoundService.playError();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Este baú já foi saqueado por outro caçador.'),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+      return;
+    }
+
+    HapticFeedback.selectionClick();
+    SoundService.playClick();
+    _currentEnigma = target;
+    _hintsList = [];
+    _hintsPurchased = [];
+    _wrongAttempts = 0;
+    notifyListeners();
+    await resetEnigmaState(context);
+  }
+
+  void _markCurrentChestClosed() {
+    final now = DateTime.now();
+    _currentEnigma = _currentEnigma.copyWith(status: 'closed', closedAt: now);
+    _findAndWinEnigmas = _findAndWinEnigmas
+        .map((e) => e.id == _currentEnigma.id ? _currentEnigma : e)
+        .toList();
+    notifyListeners();
+  }
 
   double? get targetLatitude =>
       _destinationLocation?['latitude'] ?? _currentEnigma.location?.latitude;
@@ -967,16 +1060,24 @@ class EnigmaController extends ChangeNotifier {
           switch (nextStep['type']) {
             case 'find_and_win_complete':
               SoundService.playReward();
+              _markCurrentChestClosed();
               final double prizeWon = (nextStep['prizeWon'] is num)
                   ? (nextStep['prizeWon'] as num).toDouble()
                   : (double.tryParse(nextStep['prizeWon']?.toString() ?? '0') ?? 0.0);
+              final nextOpenChest = orderedFindAndWinEnigmas
+                  .where((e) => e.status != 'closed' && e.id != _currentEnigma.id)
+                  .firstOrNull;
               if (context.mounted) {
                 await EnigmaDialogs.showChestWon(
                   context,
                   prizeWon: prizeWon,
                   onDismiss: () {
                     onEnigmaSolved();
-                    Navigator.of(context).pop();
+                    if (nextOpenChest != null && context.mounted) {
+                      switchEnigma(nextOpenChest, context);
+                    } else if (context.mounted) {
+                      Navigator.of(context).pop();
+                    }
                   },
                 );
               }
@@ -1040,16 +1141,24 @@ class EnigmaController extends ChangeNotifier {
                   );
                 }
               } else if (phase.id == 'find_and_win' || event.eventType == 'find_and_win') {
+                _markCurrentChestClosed();
                 final double prizeWon = (nextStep['prizeWon'] is num)
                     ? (nextStep['prizeWon'] as num).toDouble()
                     : (double.tryParse(nextStep['prizeWon']?.toString() ?? '0') ?? 0.0);
+                final nextOpenChest = orderedFindAndWinEnigmas
+                    .where((e) => e.status != 'closed' && e.id != _currentEnigma.id)
+                    .firstOrNull;
                 if (context.mounted) {
                   await EnigmaDialogs.showChestWon(
                     context,
                     prizeWon: prizeWon,
                     onDismiss: () {
                       onEnigmaSolved();
-                      Navigator.of(context).pop();
+                      if (nextOpenChest != null && context.mounted) {
+                        switchEnigma(nextOpenChest, context);
+                      } else if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
                     },
                   );
                 }
@@ -1127,6 +1236,7 @@ class EnigmaController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
     HapticProximityService().stop();
     if (_activeTool != null && _unsyncedSeconds > 0) {
       _syncToolUsageSilently(_activeTool!, _unsyncedSeconds);
@@ -1135,6 +1245,7 @@ class EnigmaController extends ChangeNotifier {
     _activeToolTimer?.cancel();
     _locationSubscription?.cancel();
     _statusPollTimer?.cancel();
+    _findAndWinRefreshTimer?.cancel();
     super.dispose();
   }
 }

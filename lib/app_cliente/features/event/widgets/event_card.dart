@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,9 +10,9 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
-import '../screens/event_details_screen.dart';
+import '../services/event_quick_navigator.dart';
 
-class EventCard extends StatefulWidget {
+class EventCard extends ConsumerStatefulWidget {
   final EventModel event;
   final Map<String, dynamic> playerData;
   final VoidCallback onReturn;
@@ -24,26 +25,35 @@ class EventCard extends StatefulWidget {
   });
 
   @override
-  State<EventCard> createState() => _EventCardState();
+  ConsumerState<EventCard> createState() => _EventCardState();
 }
 
-class _EventCardState extends State<EventCard> {
+class _EventCardState extends ConsumerState<EventCard> {
   double _scale = 1.0;
+  bool _isLaunching = false;
 
-  Future<void> _handleTap() async {
-    setState(() => _scale = 1.0);
+  Future<void> _handleTap({bool forceDetails = false}) async {
+    if (_isLaunching) return;
+    setState(() {
+      _scale = 1.0;
+      _isLaunching = true;
+    });
     HapticFeedback.lightImpact();
     SoundService.playClick();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => EventDetailsScreen(
-          event: widget.event,
-          playerData: widget.playerData,
-        ),
-      ),
-    );
-    widget.onReturn();
+    try {
+      await EventQuickNavigator.openFromHome(
+        context,
+        ref,
+        event: widget.event,
+        playerData: widget.playerData,
+        forceDetails: forceDetails,
+        onReturn: widget.onReturn,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isLaunching = false);
+      }
+    }
   }
 
   Future<void> _openCreatorInstagram(String handle) async {
@@ -66,6 +76,15 @@ class _EventCardState extends State<EventCard> {
     final isClassic = event.eventType == 'classic';
     final isObjeto = event.prizeType == 'objeto';
     final isFree = event.price <= 0;
+    final bool isSubscribed = EventQuickNavigator.isSubscribed(
+      event,
+      widget.playerData,
+    );
+    final bool isExpressFindAndWin =
+        isSubscribed ||
+        (isFree &&
+            !isClassic &&
+            EventQuickNavigator.isLoggedIn(widget.playerData));
     final String? creatorInstagram = event.normalizedCreatorInstagram;
     final String creatorFallback =
         (event.creatorName != null && event.creatorName!.trim().isNotEmpty)
@@ -251,6 +270,32 @@ class _EventCardState extends State<EventCard> {
                                 ),
                               ),
                               const SizedBox(width: 6),
+                              if (isExpressFindAndWin) ...[
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _handleTap(forceDetails: true),
+                                  child: Container(
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFF0C242C),
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: const Color(0xFF00A4B4)
+                                            .withValues(alpha: 0.45),
+                                      ),
+                                    ),
+                                    child: const Center(
+                                      child: FaIcon(
+                                        FontAwesomeIcons.info,
+                                        size: 9.5,
+                                        color: Color(0xFF00A4B4),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               _buildHeaderBadge(
                                 icon: isClassic
                                     ? FontAwesomeIcons.trophy
@@ -468,11 +513,13 @@ class _EventCardState extends State<EventCard> {
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: Text(
-                                    isFree
-                                        ? 'GRÁTIS'
-                                        : 'R\$ ${event.price.toStringAsFixed(2).replaceAll('.', ',')}',
+                                    isSubscribed
+                                        ? 'INSCRITO'
+                                        : (isFree
+                                            ? 'GRÁTIS'
+                                            : 'R\$ ${event.price.toStringAsFixed(2).replaceAll('.', ',')}'),
                                     style: GoogleFonts.orbitron(
-                                      color: isFree
+                                      color: (isSubscribed || isFree)
                                           ? const Color(0xFF9DF7C3)
                                           : AppColors.amareloVale,
                                       fontSize: 10.5,
@@ -482,9 +529,13 @@ class _EventCardState extends State<EventCard> {
                                 ),
                                 Expanded(
                                   child: Text(
-                                    isFree
-                                        ? 'RESGATAR VAGA'
-                                        : 'ENTRAR NA CAÇADA',
+                                    isSubscribed
+                                        ? 'CONTINUAR CAÇADA'
+                                        : (isExpressFindAndWin
+                                            ? 'CAÇAR AGORA'
+                                            : (isFree
+                                                ? 'RESGATAR VAGA'
+                                                : 'ENTRAR NA CAÇADA')),
                                     textAlign: TextAlign.center,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
@@ -503,12 +554,23 @@ class _EventCardState extends State<EventCard> {
                                     color: Colors.white.withValues(alpha: 0.2),
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Center(
-                                    child: FaIcon(
-                                      FontAwesomeIcons.arrowRight,
-                                      color: Colors.white,
-                                      size: 11.5,
-                                    ),
+                                  child: Center(
+                                    child: _isLaunching
+                                        ? const SizedBox(
+                                            width: 13,
+                                            height: 13,
+                                            child: CircularProgressIndicator(
+                                              strokeWidth: 2,
+                                              color: Colors.white,
+                                            ),
+                                          )
+                                        : FaIcon(
+                                            isSubscribed
+                                                ? FontAwesomeIcons.play
+                                                : FontAwesomeIcons.arrowRight,
+                                            color: Colors.white,
+                                            size: 11.5,
+                                          ),
                                   ),
                                 ),
                               ],

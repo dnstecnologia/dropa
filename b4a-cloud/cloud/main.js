@@ -357,19 +357,40 @@ Parse.Cloud.define("getSafeEventEnigmas", async (request) => {
 
   try {
     const Enigma = Parse.Object.extend("Enigma");
-    const query = new Parse.Query(Enigma);
-    query.equalTo("eventId", eventId);
-    query.ascending("order");
-    const results = await query.find({ useMasterKey: true });
+    const Event = Parse.Object.extend("Event");
+    const eventPointer = new Event();
+    eventPointer.id = eventId;
+
+    const qByEventId = new Parse.Query(Enigma);
+    qByEventId.equalTo("eventId", eventId);
+
+    const qByPointer = new Parse.Query(Enigma);
+    qByPointer.equalTo("event", eventPointer);
+
+    const results = await Parse.Query.or(qByEventId, qByPointer).find({ useMasterKey: true });
+
+    results.sort((a, b) => {
+      const orderDiff = (a.get("order") ?? 9999) - (b.get("order") ?? 9999);
+      if (orderDiff !== 0) return orderDiff;
+      const tA = a.createdAt ? a.createdAt.getTime() : 0;
+      const tB = b.createdAt ? b.createdAt.getTime() : 0;
+      return tA - tB;
+    });
 
     return results.map(e => {
       const json = e.toJSON();
       json.id = e.id;
       json.objectId = e.id;
+      if (json.closedAt && json.closedAt.iso) {
+        json.closedAt = json.closedAt.iso;
+      }
       // Blindagem de Payload SecOps: NUNCA envia resposta nem coordenadas exatas
       delete json.code;
       delete json.acceptedAnswers;
       delete json.compassCoords;
+      delete json.arCoords;
+      delete json.mapCoords;
+      delete json.radarCoords;
       return json;
     });
   } catch (error) {
@@ -489,6 +510,10 @@ Parse.Cloud.define("subscribeToEvent", async (request) => {
     const event = await query.get(eventId, { useMasterKey: true });
 
     let userEvents = user.get("events") || {};
+    if (userEvents[eventId]) {
+      return { success: true, alreadySubscribed: true };
+    }
+
     userEvents[eventId] = { currentPhase: 1, currentEnigma: 1, hintsPurchased: [] };
     user.set("events", userEvents);
 
@@ -497,7 +522,7 @@ Parse.Cloud.define("subscribeToEvent", async (request) => {
     event.increment("playerCount");
     await event.save(null, { useMasterKey: true });
 
-    return { success: true };
+    return { success: true, alreadySubscribed: false };
   } catch (error) {
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, error.message);
   }

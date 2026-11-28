@@ -9,7 +9,7 @@ import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/event/providers/event_repository_provider.dart';
-import 'package:oenigma/app_cliente/features/event/screens/event_details_screen.dart';
+import 'package:oenigma/app_cliente/features/event/services/event_quick_navigator.dart';
 import 'package:oenigma/app_cliente/features/home/providers/deep_link_provider.dart';
 import 'package:oenigma/app_cliente/features/home/providers/home_events_provider.dart';
 import 'package:oenigma/app_cliente/features/home/screens/home_screen.dart';
@@ -65,13 +65,11 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       return;
     }
 
-    await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => EventDetailsScreen(
-          event: target!,
-          playerData: playerData,
-        ),
-      ),
+    await EventQuickNavigator.openFromHome(
+      context,
+      ref,
+      event: target,
+      playerData: playerData,
     );
   }
 

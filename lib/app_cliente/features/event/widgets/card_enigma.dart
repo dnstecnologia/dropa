@@ -15,13 +15,19 @@ import 'map_dots_painter.dart';
 class CardEnigma extends StatefulWidget {
   final EnigmaModel enigma;
   final EventModel event;
+  final List<EnigmaModel> allEnigmas;
+  final Map<String, dynamic>? playerData;
   final Animation<double> animation;
+  final VoidCallback? onReturned;
 
   const CardEnigma({
     super.key,
     required this.enigma,
     required this.event,
+    this.allEnigmas = const [],
+    this.playerData,
     required this.animation,
+    this.onReturned,
   });
 
   @override
@@ -46,10 +52,13 @@ class _CardEnigmaState extends State<CardEnigma> {
     }
 
     SoundService.playOpen();
+    final siblingList = widget.allEnigmas.isNotEmpty
+        ? widget.allEnigmas
+        : [widget.enigma];
     final mockPhase = PhaseModel(
       id: 'find_and_win',
       order: 1,
-      enigmas: [widget.enigma],
+      enigmas: siblingList,
     );
 
     Navigator.push(
@@ -59,10 +68,12 @@ class _CardEnigmaState extends State<CardEnigma> {
           event: widget.event,
           phase: mockPhase,
           initialEnigma: widget.enigma,
-          onEnigmaSolved: () {},
+          findAndWinEnigmas: siblingList,
+          playerData: widget.playerData,
+          onEnigmaSolved: () => widget.onReturned?.call(),
         ),
       ),
-    );
+    ).then((_) => widget.onReturned?.call());
   }
 
   Stream<String> _countdownStream(DateTime closedAt) async* {

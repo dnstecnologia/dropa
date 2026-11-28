@@ -15,16 +15,18 @@ import 'package:oenigma/app_cliente/features/auth/screens/login_screen.dart'
     as oenigma_login_screen;
 
 import 'event_progress_screen.dart';
-import 'lobby_find_and_win_screen.dart';
+import '../services/event_quick_navigator.dart';
 
 class EventDetailsScreen extends ConsumerStatefulWidget {
   final EventModel event;
   final Map<String, dynamic> playerData;
+  final bool readOnlyInfo;
 
   const EventDetailsScreen({
     super.key,
     required this.event,
     required this.playerData,
+    this.readOnlyInfo = false,
   });
 
   @override
@@ -118,6 +120,14 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           ),
         );
         setState(() => _isSubscribed = true);
+        if (_currentEvent.eventType == 'find_and_win') {
+          await EventQuickNavigator.openFindAndWinDirect(
+            context,
+            ref,
+            event: _currentEvent,
+            playerData: widget.playerData,
+          );
+        }
       }
     } on ParseError catch (e) {
       if (mounted) {
@@ -401,13 +411,18 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
     HapticFeedback.lightImpact();
     SoundService.playClick();
 
+    if (widget.readOnlyInfo) {
+      Navigator.of(context).pop();
+      return;
+    }
+
     if (_isSubscribed) {
       if (_currentEvent.eventType == 'find_and_win') {
-        Navigator.push(
+        EventQuickNavigator.openFindAndWinDirect(
           context,
-          MaterialPageRoute(
-            builder: (context) => LobbyFindEndWinScreen(event: _currentEvent),
-          ),
+          ref,
+          event: _currentEvent,
+          playerData: widget.playerData,
         );
       } else {
         Navigator.push(
@@ -1461,22 +1476,34 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
               )
             else ...[
               FaIcon(
-                _isSubscribed ? FontAwesomeIcons.play : (isObjeto ? FontAwesomeIcons.ticket : FontAwesomeIcons.coins),
+                widget.readOnlyInfo
+                    ? FontAwesomeIcons.arrowLeft
+                    : (_isSubscribed
+                        ? FontAwesomeIcons.play
+                        : (isObjeto
+                            ? FontAwesomeIcons.ticket
+                            : FontAwesomeIcons.coins)),
                 size: 14,
                 color: textColor,
               ),
               const SizedBox(width: 8),
-              Text(
-                _isSubscribed
-                    ? 'ENTRAR NA CAÇADA'
-                    : (isFree
-                        ? 'INICIAR CAÇADA (GRÁTIS)'
-                        : 'INSCRIÇÃO: R\$ ${_currentEvent.price.toStringAsFixed(2).replaceAll('.', ',')}'),
-                style: GoogleFonts.cinzel(
-                  color: textColor,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.8,
+              Flexible(
+                child: Text(
+                  widget.readOnlyInfo
+                      ? 'VOLTAR PARA A CAÇADA'
+                      : (_isSubscribed
+                          ? 'ENTRAR NA CAÇADA'
+                          : (isFree
+                              ? 'INICIAR CAÇADA (GRÁTIS)'
+                              : 'INSCRIÇÃO: R\$ ${_currentEvent.price.toStringAsFixed(2).replaceAll('.', ',')}')),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    color: textColor,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
             ],

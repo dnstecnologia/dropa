@@ -200,6 +200,8 @@ class EnigmaModel {
       closedAt: map['closedAt'] != null
           ? (map['closedAt'] is DateTime
                 ? map['closedAt']
+                : map['closedAt'] is Map
+                ? DateTime.tryParse(map['closedAt']['iso']?.toString() ?? '')
                 : DateTime.tryParse(map['closedAt'].toString()))
           : null,
       compassPrice: map['compassPrice'] != null ? double.tryParse(map['compassPrice'].toString()) ?? 15.0 : 15.0,

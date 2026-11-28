@@ -8,6 +8,8 @@ import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_card.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_header.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_hints_section.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_tactical_area.dart';
+import 'package:oenigma/app_cliente/features/enigma/widgets/find_and_win_chest_strip.dart';
+import 'package:oenigma/app_cliente/features/event/screens/event_details_screen.dart';
 import 'package:oenigma/core/models/enigma_model.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/phase_model.dart';
@@ -23,6 +25,8 @@ class EnigmaScreen extends StatefulWidget {
   final EventModel event;
   final PhaseModel phase;
   final EnigmaModel initialEnigma;
+  final List<EnigmaModel> findAndWinEnigmas;
+  final Map<String, dynamic>? playerData;
   final VoidCallback onEnigmaSolved;
 
   const EnigmaScreen({
@@ -30,6 +34,8 @@ class EnigmaScreen extends StatefulWidget {
     required this.event,
     required this.phase,
     required this.initialEnigma,
+    this.findAndWinEnigmas = const [],
+    this.playerData,
     required this.onEnigmaSolved,
   });
 
@@ -50,6 +56,7 @@ class _EnigmaScreenState extends State<EnigmaScreen>
       event: widget.event,
       phase: widget.phase,
       initialEnigma: widget.initialEnigma,
+      findAndWinEnigmas: widget.findAndWinEnigmas,
     );
 
     _shakeController = AnimationController(
@@ -91,6 +98,18 @@ class _EnigmaScreenState extends State<EnigmaScreen>
 
   void _triggerShake() {
     _shakeController.forward(from: 0.0);
+  }
+
+  void _openEventDetailsInfo() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => EventDetailsScreen(
+          event: widget.event,
+          playerData: widget.playerData ?? const {},
+          readOnlyInfo: true,
+        ),
+      ),
+    );
   }
 
   @override
@@ -147,6 +166,14 @@ class _EnigmaScreenState extends State<EnigmaScreen>
                     SliverToBoxAdapter(
                       child: EnigmaHeader(controller: _controller),
                     ),
+
+                    if (_controller.hasMultipleFindAndWinChests)
+                      SliverToBoxAdapter(
+                        child: FindAndWinChestStrip(
+                          controller: _controller,
+                          onOpenEventDetails: _openEventDetailsInfo,
+                        ),
+                      ),
 
                     if (_controller.isOfflineMode ||
                         (_controller.wrongAttempts > 0 && !_controller.isBlocked))
@@ -234,7 +261,28 @@ class _EnigmaScreenState extends State<EnigmaScreen>
                                     onShake: _triggerShake,
                                     onEnigmaSolved: widget.onEnigmaSolved,
                                   ),
-                                  const SizedBox(height: 32),
+                                  if (!_controller.isClassic) ...[
+                                    const SizedBox(height: 16),
+                                    Center(
+                                      child: TextButton.icon(
+                                        onPressed: _openEventDetailsInfo,
+                                        icon: const FaIcon(
+                                          FontAwesomeIcons.circleInfo,
+                                          size: 12,
+                                          color: AppColors.cinzaMedio,
+                                        ),
+                                        label: Text(
+                                          'Ver detalhes e regras do evento',
+                                          style: GoogleFonts.inter(
+                                            color: AppColors.cinzaMedio,
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  const SizedBox(height: 24),
                                 ],
                               ),
                             ),
