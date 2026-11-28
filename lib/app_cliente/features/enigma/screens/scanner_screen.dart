@@ -98,24 +98,30 @@ class _ScannerScreenState extends State<ScannerScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        const FaIcon(
-                          FontAwesomeIcons.keyboard,
-                          color: AppColors.amareloVale,
-                          size: 16,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          'INSCREVER CÓDIGO',
-                          style: GoogleFonts.cinzel(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13,
-                            letterSpacing: 1.0,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          const FaIcon(
+                            FontAwesomeIcons.keyboard,
+                            color: AppColors.amareloVale,
+                            size: 16,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'INSCREVER CÓDIGO',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cinzel(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                                letterSpacing: 1.0,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: AppColors.cinzaMedio, size: 20),
@@ -363,6 +369,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                         children: [
                           Text(
                             'LENTE DA RELÍQUIA',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.cinzel(
                               fontSize: 13.5,
                               fontWeight: FontWeight.w800,
@@ -372,6 +380,8 @@ class _ScannerScreenState extends State<ScannerScreen>
                           ),
                           Text(
                             'APONTE PARA O QR CODE DO DESAFIO',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.w600,

@@ -953,7 +953,10 @@ class EnigmaController extends ChangeNotifier {
         } else if (action == 'purchaseHint') {
           SoundService.playUnlock();
           if (context.mounted) {
-            await fetchInitialStatus(context);
+            await Future.wait([
+              fetchInitialStatus(context),
+              loadHints(),
+            ]);
           }
         } else if (action == 'validateCode') {
           final nextStep = data['nextStep'] != null

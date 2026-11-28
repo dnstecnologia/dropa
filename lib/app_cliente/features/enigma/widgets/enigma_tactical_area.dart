@@ -235,19 +235,24 @@ class _EnigmaTacticalAreaState extends State<EnigmaTacticalArea> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  accuracy != null
-                      ? 'Precisão GPS: ±${accuracy.round()}m'
-                      : (controller.gpsStatusMessage ??
-                            'Aguardando satélite GPS...'),
-                  style: GoogleFonts.orbitron(
-                    color: accuracy != null && accuracy <= 25
-                        ? AppColors.verdeVale
-                        : AppColors.cinzaMedio,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
+                Expanded(
+                  child: Text(
+                    accuracy != null
+                        ? 'Precisão GPS: ±${accuracy.round()}m'
+                        : (controller.gpsStatusMessage ??
+                              'Aguardando satélite GPS...'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.orbitron(
+                      color: accuracy != null && accuracy <= 25
+                          ? AppColors.verdeVale
+                          : AppColors.cinzaMedio,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
+                const SizedBox(width: 8),
                 GestureDetector(
                   onTap: () => controller.recalibrateGps(context),
                   child: Container(

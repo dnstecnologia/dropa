@@ -416,19 +416,22 @@ Parse.Cloud.define("getEnigmaHints", async (request) => {
       return tA - tB;
     });
 
-    return results.map(h => {
+    return results.map((h, idx) => {
       const json = h.toJSON();
       json.id = h.id;
       json.objectId = h.id;
       const isPurchased = hintsPurchased.includes(h.id) || hintsPurchased.includes(enigmaId);
       const price = parseMoney(h.get("price"));
+      const seqOrder = idx + 1;
       json.isPurchased = isPurchased;
-      json.order = h.get("order") ?? 1;
+      json.order = seqOrder;
       json.price = price;
-      // SecOps Zero Trust: se nao foi comprada e tem custo, oculta o segredo
+      // SecOps Zero Trust: se nao foi comprada e tem custo, oculta TODO o segredo
       if (!isPurchased && price > 0) {
+        json.title = `Pergaminho #${seqOrder}`;
         json.data = null;
         json.text = null;
+        json.contentUrl = null;
         json.description = "Pista bloqueada. Adquira para desvendar este segredo.";
       }
       return json;
@@ -877,6 +880,9 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
         id: hintObj.id,
         order: hintObj.get("order") ?? 1,
         title: hintObj.get("title") || "Dica",
+        description: hintObj.get("description") || "",
+        text: hintObj.get("text") || "",
+        contentUrl: hintObj.get("contentUrl") || null,
         type: hintObj.get("type"),
         data: hintObj.get("data")
       };

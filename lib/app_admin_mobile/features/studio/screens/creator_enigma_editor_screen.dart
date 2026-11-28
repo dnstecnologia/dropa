@@ -21,6 +21,7 @@ class CreatorEnigmaEditorScreen extends ConsumerStatefulWidget {
   final String? phaseId;
   final ParseObject? enigma;
   final int suggestedOrder;
+  final Map<String, dynamic>? initialAiDraft;
 
   const CreatorEnigmaEditorScreen({
     super.key,
@@ -29,6 +30,7 @@ class CreatorEnigmaEditorScreen extends ConsumerStatefulWidget {
     this.phaseId,
     this.enigma,
     this.suggestedOrder = 1,
+    this.initialAiDraft,
   });
 
   @override
@@ -63,11 +65,13 @@ class _CreatorEnigmaEditorScreenState
   late bool _enableFakeTargets;
   late List<String> _selectedCharacteristics;
   late List<String> _linkedHints;
+  final List<Map<String, dynamic>> _pendingAiHints = [];
 
   List<ParseObject> _availableHints = [];
   bool _loadingHints = true;
   bool _isLocating = false;
   bool _isSaving = false;
+  bool _isCopilotRunning = false;
 
   bool get _isEdit => widget.enigma != null;
   bool get _isClassic => widget.eventType == 'classic';
@@ -86,12 +90,21 @@ class _CreatorEnigmaEditorScreenState
   void initState() {
     super.initState();
     final e = widget.enigma;
-    _titleCtrl = TextEditingController(text: e?.get<String>('title') ?? '');
-    _instructionCtrl = TextEditingController(
-      text: e?.get<String>('instruction') ?? '',
+    final draft = widget.initialAiDraft;
+
+    _titleCtrl = TextEditingController(
+      text: e?.get<String>('title') ?? (draft?['title']?.toString() ?? ''),
     );
-    _codeCtrl = TextEditingController(text: e?.get<String>('code') ?? '');
-    final rawAccepted = e?.get<List<dynamic>>('acceptedAnswers') ?? [];
+    _instructionCtrl = TextEditingController(
+      text: e?.get<String>('instruction') ??
+          (draft?['instruction']?.toString() ?? ''),
+    );
+    _codeCtrl = TextEditingController(
+      text: e?.get<String>('code') ?? (draft?['code']?.toString() ?? ''),
+    );
+    final rawAccepted = e?.get<List<dynamic>>('acceptedAnswers') ??
+        (draft?['acceptedAnswers'] as List<dynamic>?) ??
+        [];
     _acceptedAnswersCtrl = TextEditingController(
       text: rawAccepted.map((x) => x.toString()).join(', '),
     );
@@ -99,7 +112,8 @@ class _CreatorEnigmaEditorScreenState
       text: (e?.get<num>('order')?.toInt() ?? widget.suggestedOrder).toString(),
     );
     _prizeCtrl = TextEditingController(
-      text: e?.get<dynamic>('prize')?.toString() ?? '0',
+      text: e?.get<dynamic>('prize')?.toString() ??
+          (draft?['prize']?.toString() ?? '0'),
     );
     _imageUrlCtrl = TextEditingController(
       text: e?.get<String>('imageUrl') ?? e?.get<String>('photoUrl') ?? '',
@@ -123,23 +137,49 @@ class _CreatorEnigmaEditorScreenState
       text: (e?.get<num>('radarPrice')?.toDouble() ?? 2.99).toStringAsFixed(2),
     );
 
-    final rawType = (e?.get<String>('type') ?? 'text').toLowerCase();
+    final rawType = (e?.get<String>('type') ??
+            draft?['type']?.toString() ??
+            'text')
+        .toLowerCase();
     _selectedType = ['text', 'gps', 'qrcode', 'photo', 'audio'].contains(rawType)
         ? rawType
         : 'text';
-    _selectedDifficulty = e?.get<String>('difficulty') ?? 'MÉDIA';
-    _hasCompass = e?.get<bool>('hasAr') == true || e?.get<bool>('hasCompass') == true;
-    _hasMap = e?.get<bool>('hasMap') == true;
-    _hasRadar = e?.get<bool>('hasRadar') == true;
+    _selectedDifficulty =
+        (e?.get<String>('difficulty') ??
+                draft?['difficulty']?.toString() ??
+                'MÉDIA')
+            .toUpperCase();
+    _hasCompass = e?.get<bool>('hasAr') == true ||
+        e?.get<bool>('hasCompass') == true ||
+        draft?['hasAr'] == true;
+    _hasMap = e?.get<bool>('hasMap') == true || draft?['hasMap'] == true;
+    _hasRadar =
+        e?.get<bool>('hasRadar') == true || draft?['hasRadar'] == true;
     _enableToolTimer = e?.get<bool>('enableToolTimer') ?? true;
     _enableFakeTargets = e?.get<bool>('enableFakeTargets') ?? true;
 
     _selectedCharacteristics = List<String>.from(
-      e?.get<List<dynamic>>('characteristics')?.map((x) => x.toString()) ?? [],
+      (e?.get<List<dynamic>>('characteristics') ??
+              (draft?['characteristics'] as List<dynamic>? ?? []))
+          .map((x) => x.toString()),
     );
     _linkedHints = List<String>.from(
       e?.get<List<dynamic>>('linkedHints')?.map((x) => x.toString()) ?? [],
     );
+
+    final rawAiHints = draft?['hints'] as List<dynamic>? ?? [];
+    for (final item in rawAiHints) {
+      if (item is Map) {
+        final desc = (item['description'] ?? '').toString().trim();
+        if (desc.isNotEmpty) {
+          _pendingAiHints.add({
+            'description': desc,
+            'price': (item['price'] as num?)?.toDouble() ?? 0.0,
+            'selected': true,
+          });
+        }
+      }
+    }
 
     _loadHints();
   }
@@ -351,6 +391,27 @@ class _CreatorEnigmaEditorScreenState
           ? _compassCoordsCtrl.text.trim()
           : (_selectedType == 'gps' ? code : '');
 
+      final repo = ref.read(creatorRepositoryProvider);
+
+      for (final aiHint in _pendingAiHints) {
+        if (aiHint['selected'] != true) continue;
+        final desc = (aiHint['description'] ?? '').toString().trim();
+        if (desc.isEmpty) continue;
+        final newHintId = await repo.saveHint(
+          data: {
+            'description': desc,
+            'title': desc.split('\n').first,
+            'price': (aiHint['price'] as num?)?.toDouble() ?? 0.0,
+            'type': 'text',
+            if (widget.enigma?.objectId != null)
+              'linkedEnigmaId': widget.enigma!.objectId,
+          },
+        );
+        if (newHintId.isNotEmpty && !_linkedHints.contains(newHintId)) {
+          _linkedHints.add(newHintId);
+        }
+      }
+
       final data = <String, dynamic>{
         'order': int.tryParse(_orderCtrl.text.trim()) ?? 1,
         'title': _titleCtrl.text.trim(),
@@ -386,12 +447,12 @@ class _CreatorEnigmaEditorScreenState
         if (!_isEdit) 'status': 'open',
       };
 
-      await ref.read(creatorRepositoryProvider).saveEnigma(
-            eventId: widget.eventId,
-            phaseId: widget.phaseId,
-            enigmaId: widget.enigma?.objectId,
-            data: data,
-          );
+      await repo.saveEnigma(
+        eventId: widget.eventId,
+        phaseId: widget.phaseId,
+        enigmaId: widget.enigma?.objectId,
+        data: data,
+      );
 
       if (!mounted) return;
       showStudioSnackBar(
@@ -403,6 +464,222 @@ class _CreatorEnigmaEditorScreenState
       if (!mounted) return;
       setState(() => _isSaving = false);
       showStudioSnackBar(context, 'Erro ao salvar enigma: $e', isError: true);
+    }
+  }
+
+  Future<void> _openCopilotAssistant() async {
+    final promptCtrl = TextEditingController();
+    final hasExisting = _instructionCtrl.text.trim().isNotEmpty;
+    String mode = hasExisting ? 'improve_enigma' : 'new_enigma';
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => AlertDialog(
+          backgroundColor: EnigmaStudioTokens.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(22),
+            side: const BorderSide(color: EnigmaStudioTokens.border, width: 1.2),
+          ),
+          title: Row(
+            children: [
+              const StudioIconBadge(
+                icon: FontAwesomeIcons.wandMagicSparkles,
+                color: AppColors.amareloVale,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'COPILOTO IA',
+                  style: GoogleFonts.cinzel(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (hasExisting) ...[
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    ChoiceChip(
+                      label: const Text('Aprimorar Atual'),
+                      selected: mode == 'improve_enigma',
+                      selectedColor: AppColors.amareloVale,
+                      onSelected: (_) =>
+                          setModalState(() => mode = 'improve_enigma'),
+                    ),
+                    ChoiceChip(
+                      label: const Text('Gerar Novo'),
+                      selected: mode == 'new_enigma',
+                      selectedColor: AppColors.verdeVale,
+                      onSelected: (_) =>
+                          setModalState(() => mode = 'new_enigma'),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              StudioTextField(
+                controller: promptCtrl,
+                label: mode == 'improve_enigma'
+                    ? 'Como melhorar? (Opcional)'
+                    : 'Ideia para o Enigma *',
+                hint: mode == 'improve_enigma'
+                    ? 'Ex: Deixar mais misterioso e gerar respostas aceitas'
+                    : 'Ex: Charada de lógica sobre o relógio antigo da praça',
+                maxLines: 3,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: Text(
+                'CANCELAR',
+                style: GoogleFonts.cinzel(color: EnigmaStudioTokens.mutedText),
+              ),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              icon: const FaIcon(FontAwesomeIcons.wandMagicSparkles, size: 12),
+              label: const Text('GERAR'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    if (mode == 'new_enigma' && promptCtrl.text.trim().length < 3) {
+      showStudioSnackBar(
+        context,
+        'Descreva brevemente o enigma desejado.',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isCopilotRunning = true);
+    try {
+      final res = await ref.read(creatorRepositoryProvider).generateEnigmaCopilot(
+            mode: mode,
+            eventName: 'Expedição O Enigma',
+            eventLocation: 'Brasil',
+            eventType: widget.eventType,
+            prompt: promptCtrl.text.trim(),
+            existingTitle: _titleCtrl.text.trim(),
+            existingInstruction: _instructionCtrl.text.trim(),
+            existingCode: _codeCtrl.text.trim(),
+            difficulty: _selectedDifficulty,
+            preferredType: _selectedType,
+          );
+
+      if (!mounted) return;
+      setState(() {
+        _titleCtrl.text = (res['title'] ?? _titleCtrl.text).toString();
+        _instructionCtrl.text =
+            (res['instruction'] ?? _instructionCtrl.text).toString();
+        _codeCtrl.text = (res['code'] ?? _codeCtrl.text).toString();
+        final rawAcc = res['acceptedAnswers'] as List<dynamic>? ?? [];
+        if (rawAcc.isNotEmpty) {
+          _acceptedAnswersCtrl.text = rawAcc.map((e) => e.toString()).join(', ');
+        }
+        final t = (res['type'] ?? _selectedType).toString();
+        if (['text', 'gps', 'qrcode'].contains(t)) {
+          _selectedType = t;
+        }
+        final d = (res['difficulty'] ?? _selectedDifficulty).toString().toUpperCase();
+        if (['FÁCIL', 'MÉDIA', 'DIFÍCIL'].contains(d)) {
+          _selectedDifficulty = d;
+        }
+        final chars = (res['characteristics'] as List<dynamic>? ?? [])
+            .map((e) => e.toString())
+            .toList();
+        if (chars.isNotEmpty) {
+          _selectedCharacteristics = chars;
+        }
+        final hints = res['hints'] as List<dynamic>? ?? [];
+        for (final item in hints) {
+          if (item is Map &&
+              (item['description'] ?? '').toString().trim().isNotEmpty) {
+            _pendingAiHints.add({
+              'description': item['description'].toString().trim(),
+              'price': (item['price'] as num?)?.toDouble() ?? 0.0,
+              'selected': true,
+            });
+          }
+        }
+        _isCopilotRunning = false;
+      });
+      showStudioSnackBar(context, 'Sugestão aplicada pelo Copiloto IA!');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isCopilotRunning = false);
+      showStudioSnackBar(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
+    }
+  }
+
+  Future<void> _generateHintsWithAi() async {
+    if (_instructionCtrl.text.trim().isEmpty && _titleCtrl.text.trim().isEmpty) {
+      showStudioSnackBar(
+        context,
+        'Preencha o título ou instrução antes de gerar dicas.',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => _isCopilotRunning = true);
+    try {
+      final res = await ref.read(creatorRepositoryProvider).generateEnigmaCopilot(
+            mode: 'hints_only',
+            eventName: 'Expedição O Enigma',
+            eventLocation: 'Brasil',
+            eventType: widget.eventType,
+            existingTitle: _titleCtrl.text.trim(),
+            existingInstruction: _instructionCtrl.text.trim(),
+            existingCode: _codeCtrl.text.trim(),
+            difficulty: _selectedDifficulty,
+            preferredType: _selectedType,
+          );
+      if (!mounted) return;
+      final hints = res['hints'] as List<dynamic>? ?? [];
+      setState(() {
+        for (final item in hints) {
+          if (item is Map &&
+              (item['description'] ?? '').toString().trim().isNotEmpty) {
+            _pendingAiHints.add({
+              'description': item['description'].toString().trim(),
+              'price': (item['price'] as num?)?.toDouble() ?? 0.0,
+              'selected': true,
+            });
+          }
+        }
+        _isCopilotRunning = false;
+      });
+      showStudioSnackBar(
+        context,
+        '${hints.length} dicas sugeridas pela IA prontas abaixo!',
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isCopilotRunning = false);
+      showStudioSnackBar(
+        context,
+        e.toString().replaceFirst('Exception: ', ''),
+        isError: true,
+      );
     }
   }
 
@@ -474,9 +751,40 @@ class _CreatorEnigmaEditorScreenState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const StudioSectionTitle(
-            title: 'Códice & Conteúdo',
-            icon: FontAwesomeIcons.scroll,
+          Row(
+            children: [
+              const Expanded(
+                child: StudioSectionTitle(
+                  title: 'Códice & Conteúdo',
+                  icon: FontAwesomeIcons.scroll,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isCopilotRunning ? null : _openCopilotAssistant,
+                icon: _isCopilotRunning
+                    ? const SizedBox(
+                        width: 12,
+                        height: 12,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: AppColors.amareloVale,
+                        ),
+                      )
+                    : const FaIcon(
+                        FontAwesomeIcons.wandMagicSparkles,
+                        size: 11,
+                        color: AppColors.amareloVale,
+                      ),
+                label: Text(
+                  'COPILOTO IA',
+                  style: GoogleFonts.cinzel(
+                    color: AppColors.amareloVale,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           Wrap(
@@ -1172,9 +1480,27 @@ class _CreatorEnigmaEditorScreenState
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const StudioSectionTitle(
-                title: 'Pistas Vinculadas',
-                icon: FontAwesomeIcons.lightbulb,
+              const Expanded(
+                child: StudioSectionTitle(
+                  title: 'Pistas Vinculadas',
+                  icon: FontAwesomeIcons.lightbulb,
+                ),
+              ),
+              TextButton.icon(
+                onPressed: _isCopilotRunning ? null : _generateHintsWithAi,
+                icon: const FaIcon(
+                  FontAwesomeIcons.wandMagicSparkles,
+                  size: 11,
+                  color: AppColors.verdeVale,
+                ),
+                label: Text(
+                  'DICAS IA',
+                  style: GoogleFonts.cinzel(
+                    color: AppColors.verdeVale,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
               TextButton.icon(
                 onPressed: _createQuickHint,
@@ -1184,7 +1510,7 @@ class _CreatorEnigmaEditorScreenState
                   color: AppColors.amareloVale,
                 ),
                 label: Text(
-                  'CRIAR DICA',
+                  'CRIAR',
                   style: GoogleFonts.cinzel(
                     color: AppColors.amareloVale,
                     fontSize: 10.5,
@@ -1194,6 +1520,49 @@ class _CreatorEnigmaEditorScreenState
               ),
             ],
           ),
+          if (_pendingAiHints.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              'SUGESTÕES DA IA (SERÃO SALVAS COM O ENIGMA)',
+              style: GoogleFonts.cinzel(
+                color: AppColors.amareloVale,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 0.6,
+              ),
+            ),
+            const SizedBox(height: 4),
+            ..._pendingAiHints.asMap().entries.map((entry) {
+              final item = entry.value;
+              final price = (item['price'] as num?)?.toDouble() ?? 0.0;
+              return CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: item['selected'] == true,
+                activeColor: AppColors.amareloVale,
+                checkColor: Colors.black,
+                title: Text(
+                  (item['description'] ?? '').toString(),
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 12.5),
+                ),
+                subtitle: Text(
+                  price > 0
+                      ? 'R\$ ${price.toStringAsFixed(2)} • Sugestão IA'
+                      : 'Pista gratuita • Sugestão IA',
+                  style: GoogleFonts.orbitron(
+                    color: AppColors.amareloVale,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onChanged: (checked) {
+                  setState(() {
+                    item['selected'] = checked == true;
+                  });
+                },
+              );
+            }),
+            const Divider(color: EnigmaStudioTokens.border, height: 16),
+          ],
           if (_loadingHints)
             const Padding(
               padding: EdgeInsets.all(12),

@@ -403,7 +403,10 @@ class _CreatorEventCockpitScreenState
     }
   }
 
-  Future<void> _openEnigmaEditor({ParseObject? enigma}) async {
+  Future<void> _openEnigmaEditor({
+    ParseObject? enigma,
+    Map<String, dynamic>? initialAiDraft,
+  }) async {
     if (_isClassic && _selectedPhaseId == null) {
       showStudioSnackBar(
         context,
@@ -421,6 +424,7 @@ class _CreatorEventCockpitScreenState
           phaseId: _isClassic ? _selectedPhaseId : null,
           enigma: enigma,
           suggestedOrder: _enigmas.length + 1,
+          initialAiDraft: initialAiDraft,
         ),
       ),
     );
@@ -428,6 +432,191 @@ class _CreatorEventCockpitScreenState
     if (saved == true) {
       _hasChanges = true;
       await _loadCockpitData();
+    }
+  }
+
+  Future<void> _openEnigmaCopilot() async {
+    if (_isClassic && _selectedPhaseId == null) {
+      showStudioSnackBar(
+        context,
+        'Crie uma fase antes de gerar enigmas com IA.',
+        isError: true,
+      );
+      return;
+    }
+
+    final promptCtrl = TextEditingController();
+    String preferredType = 'text';
+    String difficulty = 'MÉDIA';
+    bool isGenerating = false;
+
+    String? phaseTitle;
+    if (_isClassic && _selectedPhaseId != null) {
+      for (final p in _phases) {
+        if (p.objectId == _selectedPhaseId) {
+          phaseTitle = p.get<String>('title');
+          break;
+        }
+      }
+    }
+
+    final suggestion = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          final bottomInset = MediaQuery.of(ctx).viewInsets.bottom;
+          return Container(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+            decoration: const BoxDecoration(
+              color: EnigmaStudioTokens.surface,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              border: Border(
+                top: BorderSide(color: EnigmaStudioTokens.border, width: 1.4),
+              ),
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const StudioIconBadge(
+                        icon: FontAwesomeIcons.wandMagicSparkles,
+                        color: AppColors.amareloVale,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'COPILOTO IA • NOVO ENIGMA',
+                          style: GoogleFonts.cinzel(
+                            color: Colors.white,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  StudioTextField(
+                    controller: promptCtrl,
+                    label: 'Descreva o Enigma Desejado *',
+                    hint:
+                        'Ex: Charada sobre a árvore centenária da praça levando ao QR Code da fonte',
+                    maxLines: 3,
+                    textCapitalization: TextCapitalization.sentences,
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final opt in const [
+                        ('text', 'CHARADA'),
+                        ('qrcode', 'QR CODE'),
+                        ('gps', 'GPS'),
+                      ])
+                        ChoiceChip(
+                          label: Text(
+                            opt.$2,
+                            style: GoogleFonts.cinzel(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: preferredType == opt.$1
+                                  ? Colors.black
+                                  : Colors.white70,
+                            ),
+                          ),
+                          selected: preferredType == opt.$1,
+                          selectedColor: AppColors.amareloVale,
+                          backgroundColor: EnigmaStudioTokens.surfaceDeep,
+                          onSelected: (_) =>
+                              setModalState(() => preferredType = opt.$1),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: ['FÁCIL', 'MÉDIA', 'DIFÍCIL'].map((d) {
+                      final sel = difficulty == d;
+                      return ChoiceChip(
+                        label: Text(
+                          d,
+                          style: GoogleFonts.cinzel(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            color: sel ? Colors.black : Colors.white70,
+                          ),
+                        ),
+                        selected: sel,
+                        selectedColor: AppColors.verdeVale,
+                        backgroundColor: EnigmaStudioTokens.surfaceDeep,
+                        onSelected: (_) => setModalState(() => difficulty = d),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 16),
+                  StudioPrimaryButton(
+                    label: isGenerating
+                        ? 'GERANDO RASCUNHO...'
+                        : 'GERAR E ABRIR NO EDITOR',
+                    icon: FontAwesomeIcons.wandMagicSparkles,
+                    backgroundColor: AppColors.amareloVale,
+                    foregroundColor: Colors.black,
+                    isLoading: isGenerating,
+                    onPressed: () async {
+                      if (promptCtrl.text.trim().length < 3) {
+                        showStudioSnackBar(
+                          ctx,
+                          'Descreva brevemente o enigma desejado.',
+                          isError: true,
+                        );
+                        return;
+                      }
+                      setModalState(() => isGenerating = true);
+                      try {
+                        final res = await ref
+                            .read(creatorRepositoryProvider)
+                            .generateEnigmaCopilot(
+                              mode: 'new_enigma',
+                              eventName: _event.get<String>('title') ??
+                                  _event.get<String>('name') ??
+                                  'Expedição',
+                              eventLocation:
+                                  _event.get<String>('location') ?? 'Brasil',
+                              eventType:
+                                  _event.get<String>('eventType') ?? 'classic',
+                              phaseTitle: phaseTitle,
+                              prompt: promptCtrl.text.trim(),
+                              difficulty: difficulty,
+                              preferredType: preferredType,
+                            );
+                        if (ctx.mounted) Navigator.pop(ctx, res);
+                      } catch (e) {
+                        setModalState(() => isGenerating = false);
+                        if (ctx.mounted) {
+                          showStudioSnackBar(
+                            ctx,
+                            e.toString().replaceFirst('Exception: ', ''),
+                            isError: true,
+                          );
+                        }
+                      }
+                    },
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (suggestion != null && mounted) {
+      await _openEnigmaEditor(initialAiDraft: suggestion);
     }
   }
 
@@ -529,12 +718,36 @@ class _CreatorEventCockpitScreenState
                       _buildPhasesSection(),
                       const SizedBox(height: 16),
                     ],
-                    StudioSectionTitle(
-                      title: _isClassic
-                          ? 'Enigmas da Fase'
-                          : 'Baús & Enigmas Livres',
-                      icon: FontAwesomeIcons.puzzlePiece,
-                      trailingLabel: '${_enigmas.length}',
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: StudioSectionTitle(
+                            title: _isClassic
+                                ? 'Enigmas da Fase'
+                                : 'Baús & Enigmas Livres',
+                            icon: FontAwesomeIcons.puzzlePiece,
+                            trailingLabel: '${_enigmas.length}',
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          onPressed: _openEnigmaCopilot,
+                          icon: const FaIcon(
+                            FontAwesomeIcons.wandMagicSparkles,
+                            size: 11,
+                            color: AppColors.amareloVale,
+                          ),
+                          label: Text(
+                            'IA',
+                            style: GoogleFonts.cinzel(
+                              color: AppColors.amareloVale,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 10),
                     if (_isLoading)
@@ -907,11 +1120,14 @@ class _CreatorEventCockpitScreenState
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            StudioSectionTitle(
-              title: 'Trilha de Fases',
-              icon: FontAwesomeIcons.layerGroup,
-              trailingLabel: '${_phases.length}',
+            Expanded(
+              child: StudioSectionTitle(
+                title: 'Trilha de Fases',
+                icon: FontAwesomeIcons.layerGroup,
+                trailingLabel: '${_phases.length}',
+              ),
             ),
+            const SizedBox(width: 8),
             TextButton.icon(
               onPressed: () => _showPhaseEditor(),
               icon: const FaIcon(
@@ -1111,12 +1327,38 @@ class _CreatorEventCockpitScreenState
           ),
           const SizedBox(height: 6),
           Text(
-            'Toque em "Novo Enigma" abaixo para criar charadas, pontos de GPS ou QR Codes.',
+            'Toque em "Novo Enigma" abaixo ou use a IA para gerar charadas, GPS ou QR Codes.',
             textAlign: TextAlign.center,
             style: GoogleFonts.inter(
               color: EnigmaStudioTokens.mutedText,
               fontSize: 12,
               height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 16),
+          OutlinedButton.icon(
+            onPressed: _openEnigmaCopilot,
+            icon: const FaIcon(
+              FontAwesomeIcons.wandMagicSparkles,
+              size: 13,
+              color: AppColors.amareloVale,
+            ),
+            label: Text(
+              'GERAR ENIGMA COM IA',
+              style: GoogleFonts.cinzel(
+                color: AppColors.amareloVale,
+                fontSize: 11,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(
+                color: AppColors.amareloVale.withValues(alpha: 0.5),
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             ),
           ),
         ],

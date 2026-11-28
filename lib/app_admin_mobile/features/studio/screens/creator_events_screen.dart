@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/repositories/creator_repository.dart';
+import 'package:oenigma/app_admin_mobile/features/studio/screens/creator_ai_forge_screen.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/screens/creator_event_cockpit_screen.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/creator_event_editor_sheet.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
@@ -57,6 +58,15 @@ class _CreatorEventsScreenState extends ConsumerState<CreatorEventsScreen> {
   Future<void> _openCreateEvent() async {
     final created = await CreatorEventEditorSheet.show(context);
     if (created) {
+      await _loadEvents();
+    }
+  }
+
+  Future<void> _openAiForge() async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => const CreatorAiForgeScreen()),
+    );
+    if (mounted) {
       await _loadEvents();
     }
   }
@@ -142,6 +152,8 @@ class _CreatorEventsScreenState extends ConsumerState<CreatorEventsScreen> {
                     open: openCount,
                     drafts: draftCount,
                   ),
+                  const SizedBox(height: 12),
+                  _buildAiForgeBanner(),
                   const SizedBox(height: 14),
                   _buildSearchAndFilters(),
                   const SizedBox(height: 16),
@@ -207,6 +219,90 @@ class _CreatorEventsScreenState extends ConsumerState<CreatorEventsScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildAiForgeBanner() {
+    return GestureDetector(
+      onTap: _openAiForge,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              const Color(0xFF1A2A33),
+              EnigmaStudioTokens.surface,
+              AppColors.verdeVale.withValues(alpha: 0.16),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: AppColors.amareloVale.withValues(alpha: 0.55),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.35),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const StudioIconBadge(
+              icon: FontAwesomeIcons.wandMagicSparkles,
+              color: AppColors.amareloVale,
+              size: 40,
+              iconSize: 16,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ETAPA DE CRIAÇÃO COM IA',
+                    style: GoogleFonts.cinzel(
+                      color: AppColors.amareloVale,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Crie evento, fases, enigmas e dicas em segundos e revise antes de salvar.',
+                    style: GoogleFonts.inter(
+                      color: Colors.white70,
+                      fontSize: 11.5,
+                      height: 1.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: AppColors.amareloVale,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                'FORJAR',
+                style: GoogleFonts.cinzel(
+                  color: Colors.black,
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -434,41 +530,55 @@ class _CreatorEventsScreenState extends ConsumerState<CreatorEventsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const FaIcon(
-                    FontAwesomeIcons.trophy,
-                    size: 12,
-                    color: AppColors.amareloVale,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    prize,
-                    style: GoogleFonts.orbitron(
+              Expanded(
+                child: Row(
+                  children: [
+                    const FaIcon(
+                      FontAwesomeIcons.trophy,
+                      size: 12,
                       color: AppColors.amareloVale,
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        prize,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.orbitron(
+                          color: AppColors.amareloVale,
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Row(
-                children: [
-                  const FaIcon(
-                    FontAwesomeIcons.users,
-                    size: 12,
-                    color: AppColors.verdeVale,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$players caçadores',
-                    style: GoogleFonts.orbitron(
-                      color: Colors.white70,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold,
+              const SizedBox(width: 8),
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const FaIcon(
+                      FontAwesomeIcons.users,
+                      size: 12,
+                      color: AppColors.verdeVale,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '$players caçadores',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.orbitron(
+                          color: Colors.white70,
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),

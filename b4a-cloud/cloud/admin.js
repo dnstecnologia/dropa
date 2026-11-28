@@ -1,5 +1,6 @@
 // Parse Cloud Code for Back4App - Admin Functions
 const financialService = require('./financial_service.js');
+const aiService = require('./ai_service.js');
 
 function parseMoney(value) {
   if (value === undefined || value === null) return 0.0;
@@ -1637,4 +1638,533 @@ Parse.Cloud.define("resubmitEventForReview", async (request) => {
     if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao reenviar evento: " + error.message);
   }
+});
+
+// =============================================================================
+// STUDIO CREATOR: GERAÇÃO ASSISTIDA POR IA (GEMINI SERVER-SIDE)
+// =============================================================================
+
+function sanitizeAiCharacteristics(list) {
+  const allowed = new Set(['exploracao', 'corrida', 'camera', 'noite', 'dia', 'nado', 'escalada']);
+  if (!Array.isArray(list)) return [];
+  return Array.from(
+    new Set(
+      list
+        .map(x => String(x || '').toLowerCase().trim())
+        .filter(x => allowed.has(x))
+    )
+  );
+}
+
+function sanitizeAiEnigmaItem(raw, idx, eventType, enableTools) {
+  const allowedTypes = new Set(['text', 'qrcode', 'gps']);
+  let type = String(raw && raw.type ? raw.type : 'text').toLowerCase().trim();
+  if (!allowedTypes.has(type)) type = 'text';
+
+  let difficulty = String(raw && raw.difficulty ? raw.difficulty : 'MÉDIA').toUpperCase().trim();
+  if (difficulty === 'FACIL') difficulty = 'FÁCIL';
+  if (difficulty === 'MEDIA') difficulty = 'MÉDIA';
+  if (difficulty === 'DIFICIL') difficulty = 'DIFÍCIL';
+  if (!['FÁCIL', 'MÉDIA', 'DIFÍCIL'].includes(difficulty)) difficulty = 'MÉDIA';
+
+  const order = parseInt(raw && raw.order, 10) || (idx + 1);
+  const title = String(raw && raw.title ? raw.title : `Enigma ${order}`).trim().slice(0, 90);
+  const instruction = String(raw && raw.instruction ? raw.instruction : 'Siga as pistas e desvende este desafio.').trim();
+
+  let code = String(raw && raw.code ? raw.code : '').trim();
+  if (type === 'qrcode' && !code) {
+    const suffix = Math.random().toString(36).substring(2, 8).toUpperCase();
+    code = `ENIGMA-${suffix}`;
+  } else if (!code) {
+    code = `CHAVE-${order}`;
+  }
+
+  let acceptedAnswers = Array.isArray(raw && raw.acceptedAnswers)
+    ? raw.acceptedAnswers.map(a => String(a || '').trim()).filter(Boolean).slice(0, 6)
+    : [];
+  if (acceptedAnswers.length === 0 && type === 'text') {
+    acceptedAnswers = [code];
+  }
+
+  const hints = Array.isArray(raw && raw.hints)
+    ? raw.hints
+        .filter(h => h && String(h.description || '').trim().length > 0)
+        .slice(0, 3)
+        .map((h, hIdx) => ({
+          description: String(h.description).trim(),
+          price: Math.max(0, Number(parseMoney(h.price).toFixed(2))) || (hIdx === 0 ? 0 : hIdx * 2),
+        }))
+    : [];
+
+  const canUseTools = Boolean(enableTools) || type === 'gps';
+  return {
+    order,
+    title,
+    type,
+    difficulty,
+    instruction,
+    code,
+    acceptedAnswers,
+    prize: eventType === 'classic' ? '0' : String(Math.max(0, parseMoney(raw && raw.prize)).toFixed(2)),
+    hasAr: canUseTools && Boolean(raw && raw.hasAr),
+    hasMap: canUseTools && Boolean(raw && raw.hasMap),
+    hasRadar: canUseTools && Boolean(raw && raw.hasRadar),
+    characteristics: sanitizeAiCharacteristics(raw && raw.characteristics),
+    hints,
+  };
+}
+
+Parse.Cloud.define("getAiConfigStatus", async (request) => {
+  const user = request.user;
+  if (!isAdminUser(user, request)) {
+    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito ao administrador.");
+  }
+  const cfg = await aiService.resolveGeminiConfig();
+  return {
+    success: true,
+    hasKey: Boolean(cfg.apiKey),
+    source: cfg.source,
+    maskedKey: aiService.maskSecretKey(cfg.apiKey),
+    model: cfg.model,
+  };
+});
+
+Parse.Cloud.define("saveAiConfig", async (request) => {
+  const user = request.user;
+  if (!isAdminUser(user, request)) {
+    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito ao administrador.");
+  }
+
+  const { apiKey, model, clearKey } = request.params || {};
+  const q = new Parse.Query("AiConfig");
+  q.equalTo("provider", "gemini");
+  let cfg = await q.first({ useMasterKey: true });
+  if (!cfg) {
+    const AiConfig = Parse.Object.extend("AiConfig");
+    cfg = new AiConfig();
+    cfg.set("provider", "gemini");
+  }
+
+  if (clearKey === true) {
+    cfg.unset("apiKey");
+  } else if (typeof apiKey === "string" && apiKey.trim().length > 0) {
+    cfg.set("apiKey", apiKey.trim());
+  }
+
+  if (typeof model === "string" && model.trim().length > 0) {
+    cfg.set("model", aiService.normalizeModelName(model));
+  } else if (!cfg.get("model")) {
+    cfg.set("model", aiService.DEFAULT_GEMINI_MODEL);
+  }
+
+  const acl = new Parse.ACL();
+  acl.setPublicReadAccess(false);
+  acl.setPublicWriteAccess(false);
+  cfg.setACL(acl);
+
+  await cfg.save(null, { useMasterKey: true });
+  const resolved = await aiService.resolveGeminiConfig();
+
+  return {
+    success: true,
+    hasKey: Boolean(resolved.apiKey),
+    source: resolved.source,
+    maskedKey: aiService.maskSecretKey(resolved.apiKey),
+    model: resolved.model,
+  };
+});
+
+Parse.Cloud.define("generateEventBlueprint", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) {
+    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  }
+  assertCreatorActive(user, request);
+
+  const params = request.params || {};
+  const theme = String(params.theme || "").trim();
+  const location = String(params.location || "Brasil").trim();
+  const eventType = params.eventType === "find_and_win" ? "find_and_win" : "classic";
+  const phasesCount = eventType === "classic"
+    ? Math.min(5, Math.max(1, parseInt(params.phasesCount, 10) || 2))
+    : 1;
+  const enigmasPerPhase = Math.min(5, Math.max(1, parseInt(params.enigmasCount, 10) || 3));
+  const difficulty = String(params.difficulty || "Média").trim();
+  const prize = String(params.prize || "250.00").trim();
+  const ticketPrice = Math.max(0, parseMoney(params.ticketPrice));
+  const tone = String(params.narrativeTone || "Aventura Épica Vale").trim();
+  const enableTools = Boolean(params.enableTools);
+  const styles = Array.isArray(params.enigmaStyles) && params.enigmaStyles.length > 0
+    ? params.enigmaStyles.join(", ")
+    : "text, qrcode, gps";
+
+  if (theme.length < 3) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, "Descreva o tema ou ideia da expedição (mínimo 3 caracteres).");
+  }
+
+  const systemInstruction =
+    "Você é o Arquiteto Mestre de Expedições do aplicativo 'O Enigma', um jogo imersivo de caça ao tesouro real e digital no Brasil. " +
+    "Responda EXCLUSIVAMENTE em português do Brasil seguindo exatamente o schema JSON solicitado. " +
+    "Crie narrativas envolventes, charadas inteligentes e solucionáveis, respostas curtas e claras em 'acceptedAnswers' e dicas realmente progressivas (dica 1 sutil gratuita, dica 2 mais clara paga, dica 3 quase direta). " +
+    "Nunca invente coordenadas numéricas falsas dentro do texto da charada.";
+
+  const modePrompt = eventType === "classic"
+    ? `Modalidade CLÁSSICO: gere exatamente ${phasesCount} fases sequenciais, com ${enigmasPerPhase} enigmas por fase.`
+    : `Modalidade ACHE & GANHE: gere exatamente 1 fase única contendo ${enigmasPerPhase} baús/enigmas livres simultâneos (e sugira uma divisão justa do prêmio total '${prize}' entre os baús no campo 'prize').`;
+
+  const userPrompt =
+    `Crie um rascunho completo de expedição:\n` +
+    `- Tema / Ideia: ${theme}\n` +
+    `- Cidade / Local: ${location}\n` +
+    `- ${modePrompt}\n` +
+    `- Dificuldade geral: ${difficulty}\n` +
+    `- Tom narrativo: ${tone}\n` +
+    `- Prêmio total: ${prize}\n` +
+    `- Ingresso sugerido: R$ ${ticketPrice.toFixed(2)}\n` +
+    `- Tipos preferidos de enigma: ${styles}\n` +
+    `- Habilitar ferramentas táticas (hasAr / hasMap / hasRadar) quando fizer sentido para GPS/exploração: ${enableTools ? "SIM" : "NÃO"}\n` +
+    `Valores permitidos: suggestedDifficulty ("Fácil" | "Média" | "Difícil"); type ("text" | "qrcode" | "gps"); difficulty ("FÁCIL" | "MÉDIA" | "DIFÍCIL"); characteristics dentre ["exploracao","corrida","camera","noite","dia","nado","escalada"].\n` +
+    `Para cada enigma gere 2 ou 3 dicas progressivas (preço 0 na primeira dica e valores acessíveis como 2 ou 4 reais nas seguintes).`;
+
+  const blueprintSchema = {
+    type: "object",
+    properties: {
+      title: { type: "string" },
+      description: { type: "string" },
+      suggestedDifficulty: { type: "string" },
+      phases: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            order: { type: "integer" },
+            title: { type: "string" },
+            enigmas: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  order: { type: "integer" },
+                  title: { type: "string" },
+                  type: { type: "string" },
+                  difficulty: { type: "string" },
+                  instruction: { type: "string" },
+                  code: { type: "string" },
+                  acceptedAnswers: { type: "array", items: { type: "string" } },
+                  prize: { type: "string" },
+                  hasAr: { type: "boolean" },
+                  hasMap: { type: "boolean" },
+                  hasRadar: { type: "boolean" },
+                  characteristics: { type: "array", items: { type: "string" } },
+                  hints: {
+                    type: "array",
+                    items: {
+                      type: "object",
+                      properties: {
+                        description: { type: "string" },
+                        price: { type: "number" },
+                      },
+                      required: ["description", "price"],
+                    },
+                  },
+                },
+                required: ["order", "title", "type", "difficulty", "instruction", "code", "acceptedAnswers", "hints"],
+              },
+            },
+          },
+          required: ["order", "title", "enigmas"],
+        },
+      },
+    },
+    required: ["title", "description", "suggestedDifficulty", "phases"],
+  };
+
+  const generated = await aiService.callGeminiStructured({
+    systemInstruction,
+    userPrompt,
+    schema: blueprintSchema,
+    maxOutputTokens: 6144,
+  });
+
+  const rawPhases = Array.isArray(generated.phases) ? generated.phases : [];
+  const normalizedPhases = rawPhases.slice(0, 5).map((ph, pIdx) => {
+    const rawEnigmas = Array.isArray(ph && ph.enigmas) ? ph.enigmas : [];
+    return {
+      order: parseInt(ph && ph.order, 10) || (pIdx + 1),
+      title: String(ph && ph.title ? ph.title : `Fase ${pIdx + 1}`).trim().slice(0, 70),
+      enigmas: rawEnigmas.slice(0, 6).map((en, eIdx) =>
+        sanitizeAiEnigmaItem(en, eIdx, eventType, enableTools)
+      ),
+    };
+  });
+
+  if (normalizedPhases.length === 0) {
+    throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "A IA não retornou fases ou enigmas válidos.");
+  }
+
+  let normalizedEventDiff = String(generated.suggestedDifficulty || difficulty).trim();
+  if (/f[aá]cil/i.test(normalizedEventDiff)) normalizedEventDiff = "Fácil";
+  else if (/dif[ií]cil/i.test(normalizedEventDiff)) normalizedEventDiff = "Difícil";
+  else normalizedEventDiff = "Média";
+
+  return {
+    success: true,
+    blueprint: {
+      title: String(generated.title || theme).trim().slice(0, 90),
+      description: String(generated.description || "").trim(),
+      location,
+      eventType,
+      difficulty: normalizedEventDiff,
+      prize,
+      price: ticketPrice,
+      phases: normalizedPhases,
+    },
+  };
+});
+
+Parse.Cloud.define("generateEnigmaCopilot", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) {
+    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  }
+  assertCreatorActive(user, request);
+
+  const params = request.params || {};
+  const mode = String(params.mode || "new_enigma"); // new_enigma | improve_enigma | hints_only
+  const eventName = String(params.eventName || "Expedição O Enigma").trim();
+  const eventLocation = String(params.eventLocation || "Brasil").trim();
+  const eventType = params.eventType === "find_and_win" ? "find_and_win" : "classic";
+  const phaseTitle = String(params.phaseTitle || "").trim();
+  const prompt = String(params.prompt || "").trim();
+  const existingTitle = String(params.existingTitle || "").trim();
+  const existingInstruction = String(params.existingInstruction || "").trim();
+  const existingCode = String(params.existingCode || "").trim();
+  const difficulty = String(params.difficulty || "MÉDIA").trim();
+  const preferredType = String(params.preferredType || "text").toLowerCase().trim();
+
+  if (mode === "new_enigma" && prompt.length < 3) {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, "Descreva brevemente o enigma desejado para a IA gerar.");
+  }
+
+  const systemInstruction =
+    "Você é o Copiloto Criativo do Studio Creator de 'O Enigma' (caça ao tesouro). " +
+    "Responda em português do Brasil seguindo exatamente o schema JSON. " +
+    "Gere textos curtos, imersivos e claros, respostas aceitas plausíveis (sem acentuação ambígua como sinônimos opcionais) e 3 dicas realmente escalonadas.";
+
+  let taskLine = "";
+  if (mode === "hints_only") {
+    taskLine =
+      `Gere 3 dicas progressivas (preço 0, 2.00 e 4.00) para este enigma existente sem alterar sua resposta correta:\n` +
+      `Título: ${existingTitle}\nEnunciado: ${existingInstruction}\nResposta/Código: ${existingCode}`;
+  } else if (mode === "improve_enigma") {
+    taskLine =
+      `Aprimore e deixe mais envolvente e claro este enigma existente:\n` +
+      `Título atual: ${existingTitle}\nEnunciado atual: ${existingInstruction}\nCódigo atual: ${existingCode}\n` +
+      `Pedido adicional do criador: ${prompt || "Deixar a charada mais atmosférica e sugerir respostas alternativas e dicas melhores."}`;
+  } else {
+    taskLine =
+      `Crie um novo enigma completo a partir da instrução do criador: "${prompt}"\n` +
+      `Tipo preferido: ${preferredType}\nDificuldade: ${difficulty}`;
+  }
+
+  const userPrompt =
+    `Contexto da expedição:\n` +
+    `- Evento: ${eventName} (${eventType})\n` +
+    `- Local: ${eventLocation}\n` +
+    (phaseTitle ? `- Fase: ${phaseTitle}\n` : "") +
+    `Valores permitidos: type ("text" | "qrcode" | "gps"); difficulty ("FÁCIL" | "MÉDIA" | "DIFÍCIL"); characteristics dentre ["exploracao","corrida","camera","noite","dia","nado","escalada"].\n` +
+    `\n${taskLine}`;
+
+  const schema = {
+    type: "object",
+    properties: {
+      title: { type: "string" },
+      type: { type: "string" },
+      difficulty: { type: "string" },
+      instruction: { type: "string" },
+      code: { type: "string" },
+      acceptedAnswers: { type: "array", items: { type: "string" } },
+      hasAr: { type: "boolean" },
+      hasMap: { type: "boolean" },
+      hasRadar: { type: "boolean" },
+      characteristics: { type: "array", items: { type: "string" } },
+      hints: {
+        type: "array",
+        items: {
+          type: "object",
+          properties: {
+            description: { type: "string" },
+            price: { type: "number" },
+          },
+          required: ["description", "price"],
+        },
+      },
+    },
+    required: ["title", "type", "difficulty", "instruction", "code", "acceptedAnswers", "hints"],
+  };
+
+  const generated = await aiService.callGeminiStructured({
+    systemInstruction,
+    userPrompt,
+    schema,
+    maxOutputTokens: 2500,
+  });
+
+  const clean = sanitizeAiEnigmaItem(generated, 1, eventType, true);
+  return {
+    success: true,
+    suggestion: clean,
+  };
+});
+
+Parse.Cloud.define("commitAiEventBlueprint", async (request) => {
+  const user = request.user;
+  if (!isCreatorOrAdmin(user, request)) {
+    throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Acesso restrito a criadores ou administradores.");
+  }
+  assertCreatorActive(user, request);
+
+  const { blueprint } = request.params || {};
+  if (!blueprint || typeof blueprint !== "object") {
+    throw new Parse.Error(Parse.Error.INVALID_QUERY, "Blueprint inválido.");
+  }
+
+  if (!isAdminUser(user, request)) {
+    const maxActive = user.get("maxActiveEvents") ?? 10;
+    const countQ = new Parse.Query("Event");
+    countQ.equalTo("creatorId", user.id);
+    const existingCount = await countQ.count({ useMasterKey: true });
+    if (existingCount >= maxActive) {
+      throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, `Limite de ${maxActive} eventos atingido para este tenant.`);
+    }
+  }
+
+  const eventType = blueprint.eventType === "find_and_win" ? "find_and_win" : "classic";
+  const title = String(blueprint.title || "Expedição O Enigma").trim();
+  const description = String(blueprint.description || "").trim();
+  const location = String(blueprint.location || "Brasil").trim();
+  const prizeInput = String(blueprint.prize || "0").trim();
+  const prizeNumeric = parseMoney(prizeInput);
+  const prizeFormatted = prizeInput.startsWith("R$")
+    ? prizeInput
+    : (prizeNumeric > 0 ? `R$ ${prizeNumeric.toFixed(2)}` : (prizeInput || "R$ 0,00"));
+
+  const Event = Parse.Object.extend("Event");
+  const event = new Event();
+  stampTenantFields(event, user);
+  event.set("title", title);
+  event.set("name", title);
+  event.set("description", description);
+  event.set("location", location);
+  event.set("eventType", eventType);
+  event.set("prizeType", "dinheiro");
+  event.set("prize", prizeFormatted);
+  event.set("prizePool", prizeNumeric.toFixed(2));
+  event.set("price", Math.max(0, parseMoney(blueprint.price)));
+  event.set("difficulty", String(blueprint.difficulty || "Média").trim());
+  event.set("status", "draft");
+  event.set("moderationStatus", "approved");
+  await event.save(null, { useMasterKey: true });
+
+  const Phase = Parse.Object.extend("Phase");
+  const Enigma = Parse.Object.extend("Enigma");
+  const Hint = Parse.Object.extend("Hint");
+
+  const rawPhases = Array.isArray(blueprint.phases) ? blueprint.phases : [];
+  let createdPhases = 0;
+  let createdEnigmas = 0;
+  let createdHints = 0;
+  let flatOrderCounter = 1;
+
+  for (let pIdx = 0; pIdx < rawPhases.length; pIdx++) {
+    const ph = rawPhases[pIdx] || {};
+    let savedPhase = null;
+
+    if (eventType === "classic") {
+      savedPhase = new Phase();
+      stampTenantFields(savedPhase, user);
+      savedPhase.set("event", event);
+      savedPhase.set("eventId", event.id);
+      savedPhase.set("title", String(ph.title || `Fase ${pIdx + 1}`).trim());
+      savedPhase.set("order", parseInt(ph.order, 10) || (pIdx + 1));
+      savedPhase.set("isBlocked", false);
+      savedPhase.set("status", "open");
+      await savedPhase.save(null, { useMasterKey: true });
+      createdPhases += 1;
+    }
+
+    const rawEnigmas = Array.isArray(ph.enigmas) ? ph.enigmas : [];
+    for (let eIdx = 0; eIdx < rawEnigmas.length; eIdx++) {
+      const cleanEn = sanitizeAiEnigmaItem(rawEnigmas[eIdx], eIdx, eventType, true);
+      const enigma = new Enigma();
+      stampTenantFields(enigma, user);
+      enigma.set("event", event);
+      enigma.set("eventId", event.id);
+      if (savedPhase) {
+        enigma.set("phase", savedPhase);
+        enigma.set("phaseId", savedPhase.id);
+      }
+
+      enigma.set("order", eventType === "classic" ? (parseInt(cleanEn.order, 10) || (eIdx + 1)) : flatOrderCounter++);
+      enigma.set("title", cleanEn.title);
+      enigma.set("instruction", cleanEn.instruction);
+      enigma.set("type", cleanEn.type);
+      enigma.set("difficulty", cleanEn.difficulty);
+      enigma.set("code", cleanEn.code);
+      enigma.set("acceptedAnswers", cleanEn.acceptedAnswers);
+      enigma.set("prize", cleanEn.prize);
+      enigma.set("hasAr", Boolean(rawEnigmas[eIdx] && rawEnigmas[eIdx].hasAr));
+      enigma.set("hasCompass", false);
+      enigma.set("hasMap", Boolean(rawEnigmas[eIdx] && rawEnigmas[eIdx].hasMap));
+      enigma.set("hasRadar", Boolean(rawEnigmas[eIdx] && rawEnigmas[eIdx].hasRadar));
+      enigma.set("arPrice", 15.0);
+      enigma.set("compassPrice", 15.0);
+      enigma.set("mapPrice", 4.99);
+      enigma.set("radarPrice", 2.99);
+      enigma.set("enableToolTimer", true);
+      enigma.set("enableFakeTargets", true);
+      enigma.set("characteristics", cleanEn.characteristics);
+      enigma.set("status", "open");
+      enigma.set("linkedHints", []);
+      await enigma.save(null, { useMasterKey: true });
+      createdEnigmas += 1;
+
+      const linkedHintIds = [];
+      const rawHints = Array.isArray(rawEnigmas[eIdx] && rawEnigmas[eIdx].hints)
+        ? rawEnigmas[eIdx].hints
+        : cleanEn.hints;
+      for (let hIdx = 0; hIdx < rawHints.length; hIdx++) {
+        const h = rawHints[hIdx];
+        const desc = String((h && h.description) || "").trim();
+        if (!desc) continue;
+
+        const hint = new Hint();
+        stampTenantFields(hint, user);
+        hint.set("description", desc);
+        hint.set("title", desc.split("\n")[0].slice(0, 60));
+        hint.set("price", Math.max(0, parseMoney(h.price)));
+        hint.set("order", hIdx + 1);
+        hint.set("type", "text");
+        hint.set("linkedEnigmaId", enigma.id);
+        hint.set("linkedEventId", event.id);
+        hint.set("linkedEventName", title);
+        await hint.save(null, { useMasterKey: true });
+        linkedHintIds.push(hint.id);
+        createdHints += 1;
+      }
+
+      if (linkedHintIds.length > 0) {
+        enigma.set("linkedHints", linkedHintIds);
+        await enigma.save(null, { useMasterKey: true });
+      }
+    }
+  }
+
+  return {
+    success: true,
+    eventId: event.id,
+    createdPhases,
+    createdEnigmas,
+    createdHints,
+  };
 });

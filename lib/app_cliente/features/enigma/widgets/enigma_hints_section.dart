@@ -66,25 +66,32 @@ class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Row(
-                  children: [
-                    const FaIcon(
-                      FontAwesomeIcons.fire,
-                      color: AppColors.amareloVale,
-                      size: 11,
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'SEGREDOS & PISTAS',
-                      style: GoogleFonts.cinzel(
-                        color: Colors.white,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
+                Expanded(
+                  child: Row(
+                    children: [
+                      const FaIcon(
+                        FontAwesomeIcons.fire,
+                        color: AppColors.amareloVale,
+                        size: 11,
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'SEGREDOS & PISTAS',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cinzel(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -150,7 +157,7 @@ class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
           ...controller.hintsList.asMap().entries.map((entry) {
             final int index = entry.key;
             final hint = entry.value;
-            final int hintOrder = hint.get<num>('order')?.toInt() ?? (index + 1);
+            final int hintOrder = index + 1;
             final String customTitle =
                 (hint.get<String>('title') ?? '').trim();
             final isPurchased =
@@ -260,6 +267,8 @@ class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
                       children: [
                         Text(
                           'PERGAMINHO #$hintOrder',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: GoogleFonts.cinzel(
                             color: Colors.white,
                             fontSize: 10.5,
@@ -267,9 +276,7 @@ class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
                           ),
                         ),
                         Text(
-                          customTitle.isNotEmpty
-                              ? customTitle
-                              : 'Desbloqueie para revelar a pista',
+                          'Desbloqueie para revelar a pista',
                           style: GoogleFonts.poppins(
                             color: AppColors.cinzaMedio,
                             fontSize: 11,
@@ -435,29 +442,33 @@ class _EnigmaHintsSectionState extends State<EnigmaHintsSection> {
             width: isSelected ? 1.4 : 1.0,
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            FaIcon(icon, color: color, size: 11),
-            const SizedBox(width: 5),
-            Text(
-              title,
-              style: GoogleFonts.cinzel(
-                color: Colors.white,
-                fontWeight: FontWeight.bold,
-                fontSize: 9.5,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FaIcon(icon, color: color, size: 11),
+              const SizedBox(width: 5),
+              Text(
+                title,
+                style: GoogleFonts.cinzel(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 9.5,
+                ),
               ),
-            ),
-            const SizedBox(width: 5),
-            Text(
-              isPurchased ? 'ATIVO' : 'R\$${price.toInt()}',
-              style: GoogleFonts.cinzel(
-                color: isPurchased ? AppColors.verdeVale : AppColors.amareloVale,
-                fontSize: 8.5,
-                fontWeight: FontWeight.w900,
+              const SizedBox(width: 5),
+              Text(
+                isPurchased ? 'ATIVO' : 'R\$${price.toInt()}',
+                style: GoogleFonts.cinzel(
+                  color: isPurchased ? AppColors.verdeVale : AppColors.amareloVale,
+                  fontSize: 8.5,
+                  fontWeight: FontWeight.w900,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

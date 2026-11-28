@@ -133,13 +133,17 @@ class _HunterShareCardState extends State<HunterShareCard> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'COMPARTILHAR VITÓRIA',
-                style: GoogleFonts.cinzel(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.amareloVale,
-                  letterSpacing: 1.2,
+              Expanded(
+                child: Text(
+                  'COMPARTILHAR VITÓRIA',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.amareloVale,
+                    letterSpacing: 1.2,
+                  ),
                 ),
               ),
               IconButton(

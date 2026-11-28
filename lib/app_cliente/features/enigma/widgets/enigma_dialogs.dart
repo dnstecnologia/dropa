@@ -843,24 +843,30 @@ class EnigmaDialogs {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Row(
-                          children: [
-                            const FaIcon(
-                              FontAwesomeIcons.keyboard,
-                              color: AppColors.amareloVale,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              'INSCREVER CÓDIGO DA RELÍQUIA',
-                              style: GoogleFonts.cinzel(
-                                color: Colors.white,
-                                fontWeight: FontWeight.bold,
-                                fontSize: 13,
-                                letterSpacing: 1.0,
+                        Expanded(
+                          child: Row(
+                            children: [
+                              const FaIcon(
+                                FontAwesomeIcons.keyboard,
+                                color: AppColors.amareloVale,
+                                size: 18,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: 10),
+                              Flexible(
+                                child: Text(
+                                  'INSCREVER CÓDIGO DA RELÍQUIA',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.cinzel(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 13,
+                                    letterSpacing: 1.0,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         IconButton(
                           icon: const Icon(Icons.close, color: AppColors.cinzaMedio),

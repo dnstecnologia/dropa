@@ -81,31 +81,37 @@ class _EnigmaAudioDialogState extends State<EnigmaAudioDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 34,
-                        height: 34,
-                        decoration: BoxDecoration(
-                          color: AppColors.amareloVale.withValues(alpha: 0.16),
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.6)),
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: AppColors.amareloVale.withValues(alpha: 0.16),
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.6)),
+                          ),
+                          child: const Center(
+                            child: FaIcon(FontAwesomeIcons.headphones, color: AppColors.amareloVale, size: 14),
+                          ),
                         ),
-                        child: const Center(
-                          child: FaIcon(FontAwesomeIcons.headphones, color: AppColors.amareloVale, size: 14),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'ECO ANCESTRAL',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cinzel(
+                              color: Colors.white,
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Text(
-                        'ECO ANCESTRAL',
-                        style: GoogleFonts.cinzel(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                   IconButton(
                     icon: const Icon(Icons.close, color: AppColors.cinzaMedio),

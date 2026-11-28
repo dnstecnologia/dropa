@@ -736,16 +736,22 @@ class _ArLensWidgetState extends State<ArLensWidget>
                       ),
                     ],
                   ),
-                  Text(
-                    isLockedOn
-                        ? 'ALVO LOCALIZADO'
-                        : '${effectiveHeading.toInt()}° AR',
-                    style: GoogleFonts.orbitron(
-                      color: isLockedOn
-                          ? AppColors.verdeVale
-                          : AppColors.cinzaMedio,
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        isLockedOn
+                            ? 'ALVO LOCALIZADO'
+                            : '${effectiveHeading.toInt()}° AR',
+                        maxLines: 1,
+                        style: GoogleFonts.orbitron(
+                          color: isLockedOn
+                              ? AppColors.verdeVale
+                              : AppColors.cinzaMedio,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
                     ),
                   ),
                   ValueListenableBuilder<int>(

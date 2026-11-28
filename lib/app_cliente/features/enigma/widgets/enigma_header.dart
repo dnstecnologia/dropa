@@ -100,13 +100,17 @@ class EnigmaHeader extends StatelessWidget {
                               color: isClassic ? AppColors.verdeVale : AppColors.amareloVale,
                             ),
                             const SizedBox(width: 5),
-                            Text(
-                              isClassic ? 'EXPEDIÇÃO CLÁSSICA' : 'CAÇA AO TESOURO',
-                              style: GoogleFonts.cinzel(
-                                color: isClassic ? AppColors.verdeVale : AppColors.amareloVale,
-                                fontSize: 9,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
+                            Flexible(
+                              child: Text(
+                                isClassic ? 'EXPEDIÇÃO CLÁSSICA' : 'CAÇA AO TESOURO',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cinzel(
+                                  color: isClassic ? AppColors.verdeVale : AppColors.amareloVale,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                ),
                               ),
                             ),
                           ],

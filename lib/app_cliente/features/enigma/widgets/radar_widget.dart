@@ -578,40 +578,46 @@ class _RadarWidgetState extends State<RadarWidget>
                   ),
 
                   // Centro: Seletor de Alcance Rápido (100m, 250m, 500m)
-                  Row(
-                    children: [100.0, 250.0, 500.0].map((range) {
-                      final isSel = _selectedRange == range;
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2.5),
-                        child: GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedRange = range);
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isSel
-                                  ? const Color(0xFF007D8A).withValues(alpha: 0.55)
-                                  : Colors.transparent,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: isSel ? const Color(0xFF00A4B4) : Colors.white12,
-                                width: 1,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [100.0, 250.0, 500.0].map((range) {
+                          final isSel = _selectedRange == range;
+                          return Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2.5),
+                            child: GestureDetector(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                setState(() => _selectedRange = range);
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: isSel
+                                      ? const Color(0xFF007D8A).withValues(alpha: 0.55)
+                                      : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: isSel ? const Color(0xFF00A4B4) : Colors.white12,
+                                    width: 1,
+                                  ),
+                                ),
+                                child: Text(
+                                  '${range.toInt()}m',
+                                  style: GoogleFonts.orbitron(
+                                    fontSize: 9.5,
+                                    fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
+                                    color: isSel ? Colors.white : AppColors.cinzaMedio,
+                                  ),
+                                ),
                               ),
                             ),
-                            child: Text(
-                              '${range.toInt()}m',
-                              style: GoogleFonts.orbitron(
-                                fontSize: 9.5,
-                                fontWeight: isSel ? FontWeight.bold : FontWeight.w500,
-                                color: isSel ? Colors.white : AppColors.cinzaMedio,
-                              ),
-                            ),
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                          );
+                        }).toList(),
+                      ),
+                    ),
                   ),
 
                   // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA (ISOLADO)

@@ -310,15 +310,20 @@ class _EnigmaScreenState extends State<EnigmaScreen>
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      statusTitle,
-                      style: GoogleFonts.cinzel(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: bannerColor,
-                        letterSpacing: 1.0,
+                    Expanded(
+                      child: Text(
+                        statusTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: bannerColor,
+                          letterSpacing: 1.0,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(

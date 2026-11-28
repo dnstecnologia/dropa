@@ -162,27 +162,33 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppColors.verdeVale.withValues(alpha: 0.15),
-                              borderRadius: BorderRadius.circular(12),
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: AppColors.verdeVale.withValues(alpha: 0.15),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const FaIcon(FontAwesomeIcons.userPen, color: AppColors.verdeVale, size: 16),
                             ),
-                            child: const FaIcon(FontAwesomeIcons.userPen, color: AppColors.verdeVale, size: 16),
-                          ),
-                          const SizedBox(width: 12),
-                          Text(
-                            'EDITAR PERFIL',
-                            style: GoogleFonts.cinzel(
-                              color: Colors.white,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.0,
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Text(
+                                'EDITAR PERFIL',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cinzel(
+                                  color: Colors.white,
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: 1.0,
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       if (!isSaving)
                         IconButton(
@@ -887,15 +893,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'PROGRESSO DO NÍVEL',
-                          style: GoogleFonts.cinzel(
-                            color: AppColors.cinzaMedio,
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.8,
+                        Expanded(
+                          child: Text(
+                            'PROGRESSO DO NÍVEL',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cinzel(
+                              color: AppColors.cinzaMedio,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '$currentLevelProgressXp / 500 XP',
                           style: GoogleFonts.orbitron(
@@ -1025,6 +1036,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   const FaIcon(
                     FontAwesomeIcons.trophy,
@@ -1043,11 +1055,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
-              Text(
-                '$unlockedCount/${badges.length} • Toque para ver regra',
-                style: GoogleFonts.inter(
-                  color: AppColors.cinzaMedio,
-                  fontSize: 10.5,
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '$unlockedCount/${badges.length} • Toque para ver regra',
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 10.5,
+                  ),
                 ),
               ),
             ],
@@ -1237,13 +1255,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ),
                 child: FaIcon(icon, color: accentColor, size: 14),
               ),
-              Text(
-                title,
-                style: GoogleFonts.cinzel(
-                  color: const Color(0xFF91A3AE),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  title,
+                  textAlign: TextAlign.right,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    color: const Color(0xFF91A3AE),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
                 ),
               ),
             ],
@@ -1291,29 +1315,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.amareloVale.withValues(alpha: 0.12),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5)),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppColors.amareloVale.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5)),
+                      ),
+                      child: const FaIcon(FontAwesomeIcons.gift, color: AppColors.amareloVale, size: 15),
                     ),
-                    child: const FaIcon(FontAwesomeIcons.gift, color: AppColors.amareloVale, size: 15),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'CONVIDE & GANHE',
-                    style: GoogleFonts.cinzel(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: 0.8,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'CONVIDE & GANHE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                 decoration: BoxDecoration(
@@ -1355,29 +1386,36 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'SEU CÓDIGO EXCLUSIVO',
-                      style: GoogleFonts.orbitron(
-                        fontSize: 8.5,
-                        color: const Color(0xFF91A3AE),
-                        letterSpacing: 0.6,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SEU CÓDIGO EXCLUSIVO',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.orbitron(
+                          fontSize: 8.5,
+                          color: const Color(0xFF91A3AE),
+                          letterSpacing: 0.6,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      inviteCode,
-                      style: GoogleFonts.orbitron(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.amareloVale,
-                        letterSpacing: 1.2,
+                      const SizedBox(height: 2),
+                      Text(
+                        inviteCode,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.orbitron(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.amareloVale,
+                          letterSpacing: 1.2,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
+                const SizedBox(width: 8),
                 ElevatedButton.icon(
                   onPressed: () {
                     HapticFeedback.lightImpact();
@@ -1494,13 +1532,17 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'INSERIR CÓDIGO DE AMIGO',
-                        style: GoogleFonts.cinzel(
-                          fontSize: 15,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.amareloVale,
-                          letterSpacing: 0.8,
+                      Expanded(
+                        child: Text(
+                          'INSERIR CÓDIGO DE AMIGO',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.cinzel(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.amareloVale,
+                            letterSpacing: 0.8,
+                          ),
                         ),
                       ),
                       IconButton(
@@ -1655,28 +1697,35 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(7.5),
-                    decoration: BoxDecoration(
-                      color: AppColors.verdeVale.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(10),
+              Expanded(
+                child: Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(7.5),
+                      decoration: BoxDecoration(
+                        color: AppColors.verdeVale.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: const FaIcon(FontAwesomeIcons.shieldHalved, color: AppColors.verdeVale, size: 13),
                     ),
-                    child: const FaIcon(FontAwesomeIcons.shieldHalved, color: AppColors.verdeVale, size: 13),
-                  ),
-                  const SizedBox(width: 10),
-                  Text(
-                    'DADOS & SEGURANÇA',
-                    style: GoogleFonts.cinzel(
-                      color: Colors.white,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 0.8,
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'DADOS & SEGURANÇA',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          color: Colors.white,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.8,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
                 decoration: BoxDecoration(
@@ -1852,51 +1901,60 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: AppColors.verdeVale.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: AppColors.verdeVale.withValues(alpha: 0.35), width: 1),
-                ),
-                child: Center(
-                  child: FaIcon(
-                    SoundService.isAmbientMuted ? FontAwesomeIcons.volumeXmark : FontAwesomeIcons.music,
-                    color: AppColors.verdeVale,
-                    size: 15,
+          Expanded(
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: AppColors.verdeVale.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppColors.verdeVale.withValues(alpha: 0.35), width: 1),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'SOM AMBIENTE',
-                    style: GoogleFonts.cinzel(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.6,
+                  child: Center(
+                    child: FaIcon(
+                      SoundService.isAmbientMuted ? FontAwesomeIcons.volumeXmark : FontAwesomeIcons.music,
+                      color: AppColors.verdeVale,
+                      size: 15,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    SoundService.isAmbientMuted
-                        ? 'Trilha de mistério silenciada'
-                        : 'Música de suspense ativada',
-                    style: GoogleFonts.inter(
-                      color: const Color(0xFF91A3AE),
-                      fontSize: 11,
-                    ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SOM AMBIENTE',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        SoundService.isAmbientMuted
+                            ? 'Trilha de mistério silenciada'
+                            : 'Música de suspense ativada',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          color: const Color(0xFF91A3AE),
+                          fontSize: 11,
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ],
+                ),
+              ],
+            ),
           ),
+          const SizedBox(width: 8),
           Switch(
             value: !SoundService.isAmbientMuted,
             activeTrackColor: AppColors.verdeVale.withValues(alpha: 0.6),

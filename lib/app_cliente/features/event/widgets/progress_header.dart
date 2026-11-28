@@ -100,15 +100,20 @@ class ProgressHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'FASES CONCLUÍDAS',
-                style: GoogleFonts.cinzel(
-                  color: AppColors.cinzaMedio,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.6,
+              Expanded(
+                child: Text(
+                  'FASES CONCLUÍDAS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 '$completedPhases / $totalPhases',
                 style: GoogleFonts.orbitron(

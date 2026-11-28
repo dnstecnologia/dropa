@@ -698,20 +698,29 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'PÓDIO DOS LÍDERES',
-                                  style: GoogleFonts.inter(
-                                    color: AppColors.amareloVale,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 1.0,
+                                Expanded(
+                                  child: Text(
+                                    'PÓDIO DOS LÍDERES',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: AppColors.amareloVale,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.0,
+                                    ),
                                   ),
                                 ),
-                                Text(
-                                  'Toque para celebrar 🎉',
-                                  style: GoogleFonts.inter(
-                                    color: AppColors.cinzaMedio,
-                                    fontSize: 11,
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    'Toque para celebrar 🎉',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: AppColors.cinzaMedio,
+                                      fontSize: 11,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -732,17 +741,22 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  searchQuery.isNotEmpty
-                                      ? 'RESULTADOS DA BUSCA (${others.length})'
-                                      : 'DEMAIS COLOCAÇÕES',
-                                  style: GoogleFonts.inter(
-                                    color: AppColors.cinzaMedio,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: 1.0,
+                                Expanded(
+                                  child: Text(
+                                    searchQuery.isNotEmpty
+                                        ? 'RESULTADOS DA BUSCA (${others.length})'
+                                        : 'DEMAIS COLOCAÇÕES',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(
+                                      color: AppColors.cinzaMedio,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 1.0,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   '${_currentRanking.length} total',
                                   style: GoogleFonts.inter(

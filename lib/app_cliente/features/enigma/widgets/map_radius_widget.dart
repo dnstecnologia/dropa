@@ -652,24 +652,30 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                   ),
 
                   // Centro: Raio de 300m
-                  Row(
-                    children: [
-                      const FaIcon(
-                        FontAwesomeIcons.circleNodes,
-                        color: AppColors.amareloVale,
-                        size: 10,
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const FaIcon(
+                            FontAwesomeIcons.circleNodes,
+                            color: AppColors.amareloVale,
+                            size: 10,
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            'RAIO 300M',
+                            style: GoogleFonts.cinzel(
+                              color: AppColors.amareloVale,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.6,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'RAIO 300M',
-                        style: GoogleFonts.cinzel(
-                          color: AppColors.amareloVale,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
 
                   // CANTO DIREITO NA PARTE DE BAIXO: O TIMER DA FERRAMENTA (ISOLADO)

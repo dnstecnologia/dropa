@@ -385,4 +385,95 @@ class CreatorRepository {
       );
     }
   }
+
+  /// Gera rascunho completo de expedição (evento, fases, enigmas e dicas) via IA Gemini no servidor.
+  Future<Map<String, dynamic>> generateEventBlueprint({
+    required String theme,
+    required String location,
+    required String eventType,
+    required int phasesCount,
+    required int enigmasCount,
+    required String difficulty,
+    required String prize,
+    required double ticketPrice,
+    required String narrativeTone,
+    required List<String> enigmaStyles,
+    required bool enableTools,
+  }) async {
+    final response = await ParseCloudFunction('generateEventBlueprint').execute(
+      parameters: {
+        'theme': theme,
+        'location': location,
+        'eventType': eventType,
+        'phasesCount': phasesCount,
+        'enigmasCount': enigmasCount,
+        'difficulty': difficulty,
+        'prize': prize,
+        'ticketPrice': ticketPrice,
+        'narrativeTone': narrativeTone,
+        'enigmaStyles': enigmaStyles,
+        'enableTools': enableTools,
+      },
+    );
+    if (!response.success ||
+        response.result is! Map ||
+        response.result['blueprint'] is! Map) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao gerar roteiro com IA.',
+      );
+    }
+    return Map<String, dynamic>.from(response.result['blueprint'] as Map);
+  }
+
+  /// Copiloto de IA para gerar um enigma novo, melhorar enunciado ou sugerir 3 dicas.
+  Future<Map<String, dynamic>> generateEnigmaCopilot({
+    required String mode,
+    required String eventName,
+    required String eventLocation,
+    required String eventType,
+    String? phaseTitle,
+    String? prompt,
+    String? existingTitle,
+    String? existingInstruction,
+    String? existingCode,
+    String difficulty = 'MÉDIA',
+    String preferredType = 'text',
+  }) async {
+    final response = await ParseCloudFunction('generateEnigmaCopilot').execute(
+      parameters: {
+        'mode': mode,
+        'eventName': eventName,
+        'eventLocation': eventLocation,
+        'eventType': eventType,
+        'phaseTitle': ?phaseTitle,
+        'prompt': ?prompt,
+        'existingTitle': ?existingTitle,
+        'existingInstruction': ?existingInstruction,
+        'existingCode': ?existingCode,
+        'difficulty': difficulty,
+        'preferredType': preferredType,
+      },
+    );
+    if (!response.success ||
+        response.result is! Map ||
+        response.result['suggestion'] is! Map) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao consultar Copiloto IA.',
+      );
+    }
+    return Map<String, dynamic>.from(response.result['suggestion'] as Map);
+  }
+
+  /// Persiste atomicamente o rascunho revisado (Evento, Fases, Enigmas e Dicas) como rascunho.
+  Future<String> commitAiEventBlueprint(Map<String, dynamic> blueprint) async {
+    final response = await ParseCloudFunction('commitAiEventBlueprint').execute(
+      parameters: {'blueprint': blueprint},
+    );
+    if (!response.success || response.result is! Map) {
+      throw Exception(
+        response.error?.message ?? 'Erro ao salvar expedição gerada pela IA.',
+      );
+    }
+    return response.result['eventId']?.toString() ?? '';
+  }
 }

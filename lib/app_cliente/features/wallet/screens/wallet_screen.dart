@@ -622,20 +622,26 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                const FaIcon(FontAwesomeIcons.clockRotateLeft, color: AppColors.cinzaMedio, size: 14),
-                const SizedBox(width: 8),
-                Text(
-                  'HISTÓRICO RECENTE',
-                  style: GoogleFonts.cinzel(
-                    color: AppColors.cinzaMedio,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.2,
+            Expanded(
+              child: Row(
+                children: [
+                  const FaIcon(FontAwesomeIcons.clockRotateLeft, color: AppColors.cinzaMedio, size: 14),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      'HISTÓRICO RECENTE',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.cinzel(
+                        color: AppColors.cinzaMedio,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.2,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             IconButton(
               icon: const FaIcon(FontAwesomeIcons.arrowsRotate, size: 12, color: AppColors.cinzaMedio),

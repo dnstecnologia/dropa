@@ -159,17 +159,21 @@ class PhaseCard extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'CÂMARA ${phase.order}',
-                              style: GoogleFonts.cinzel(
-                                color: isLocked
-                                    ? AppColors.cinzaMedio
-                                    : (isActive
-                                          ? AppColors.verdeVale
-                                          : Colors.white),
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.8,
+                            Expanded(
+                              child: Text(
+                                'CÂMARA ${phase.order}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cinzel(
+                                  color: isLocked
+                                      ? AppColors.cinzaMedio
+                                      : (isActive
+                                            ? AppColors.verdeVale
+                                            : Colors.white),
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.8,
+                                ),
                               ),
                             ),
                             if (isPlayable)
@@ -217,17 +221,22 @@ class PhaseCard extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              isCompleted ? 'DESVENDADA' : (isActive ? 'EM PROGRESSO' : 'BLOQUEADA'),
-              style: GoogleFonts.cinzel(
-                fontSize: 9,
-                fontWeight: FontWeight.w700,
-                color: isCompleted
-                    ? AppColors.verdeVale
-                    : (isActive ? AppColors.amareloVale : AppColors.cinzaMedio),
-                letterSpacing: 0.5,
+            Expanded(
+              child: Text(
+                isCompleted ? 'DESVENDADA' : (isActive ? 'EM PROGRESSO' : 'BLOQUEADA'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.cinzel(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w700,
+                  color: isCompleted
+                      ? AppColors.verdeVale
+                      : (isActive ? AppColors.amareloVale : AppColors.cinzaMedio),
+                  letterSpacing: 0.5,
+                ),
               ),
             ),
+            const SizedBox(width: 8),
             Text(
               '$completed / $total ENIGMAS',
               style: GoogleFonts.orbitron(

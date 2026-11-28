@@ -307,14 +307,19 @@ class UserRankHighlightCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                '${player.phasesCompleted} de ${player.totalPhases} fases resolvidas',
-                style: GoogleFonts.inter(
-                  color: AppColors.cinzaMedio,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w500,
+              Expanded(
+                child: Text(
+                  '${player.phasesCompleted} de ${player.totalPhases} fases resolvidas',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Row(
                 children: [
                   if (onScrollToUser != null)

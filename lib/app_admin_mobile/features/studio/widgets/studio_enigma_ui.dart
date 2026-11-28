@@ -385,22 +385,29 @@ class StudioSectionTitle extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            FaIcon(icon, color: iconColor, size: 12),
-            const SizedBox(width: 8),
-            Text(
-              title.toUpperCase(),
-              style: GoogleFonts.cinzel(
-                color: Colors.white,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 0.9,
+        Expanded(
+          child: Row(
+            children: [
+              FaIcon(icon, color: iconColor, size: 12),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.cinzel(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.9,
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-        if (trailingLabel != null)
+        if (trailingLabel != null) ...[
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
             decoration: BoxDecoration(
@@ -417,6 +424,7 @@ class StudioSectionTitle extends StatelessWidget {
               ),
             ),
           ),
+        ],
       ],
     );
   }

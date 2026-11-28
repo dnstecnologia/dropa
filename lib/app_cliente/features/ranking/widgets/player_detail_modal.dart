@@ -209,15 +209,20 @@ class PlayerDetailModal extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      'PROGRESSO NA EXPEDIÇÃO',
-                      style: GoogleFonts.cinzel(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.cinzaMedio,
-                        letterSpacing: 0.6,
+                    Expanded(
+                      child: Text(
+                        'PROGRESSO NA EXPEDIÇÃO',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.cinzaMedio,
+                          letterSpacing: 0.6,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Text(
                       '${player.progressPercent}%',
                       style: GoogleFonts.orbitron(

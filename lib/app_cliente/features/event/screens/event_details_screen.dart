@@ -563,13 +563,22 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
         ),
 
         // Título Central
-        Text(
-          isObjeto ? 'PRÊMIO FÍSICO' : 'PREMIAÇÃO EM DINHEIRO',
-          style: GoogleFonts.cinzel(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            color: Colors.white,
-            letterSpacing: 1.0,
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                isObjeto ? 'PRÊMIO FÍSICO' : 'PREMIAÇÃO EM DINHEIRO',
+                maxLines: 1,
+                style: GoogleFonts.cinzel(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: 1.0,
+                ),
+              ),
+            ),
           ),
         ),
 
@@ -1328,34 +1337,42 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 3.5,
-                          height: 14,
-                          decoration: BoxDecoration(
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 3.5,
+                            height: 14,
+                            decoration: BoxDecoration(
+                              color: accentColor,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FaIcon(
+                            FontAwesomeIcons.circleInfo,
+                            size: 12,
                             color: accentColor,
-                            borderRadius: BorderRadius.circular(2),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        FaIcon(
-                          FontAwesomeIcons.circleInfo,
-                          size: 12,
-                          color: accentColor,
-                        ),
-                        const SizedBox(width: 7),
-                        Text(
-                          'DESCRIÇÃO DO EVENTO',
-                          style: GoogleFonts.cinzel(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: 0.8,
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              'DESCRIÇÃO DO EVENTO',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cinzel(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
+                    if (isLongText)
+                      const SizedBox(width: 8),
                     if (isLongText)
                       Text(
                         _isDescriptionExpanded ? 'VER MENOS' : 'VER MAIS',

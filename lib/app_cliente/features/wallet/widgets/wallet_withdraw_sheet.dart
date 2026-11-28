@@ -185,7 +185,15 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Saldo Disponível:', style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 13)),
+                      Expanded(
+                        child: Text(
+                          'Saldo Disponível:',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 13),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
                       Text(
                         'R\$ ${widget.currentBalance.toStringAsFixed(2).replaceAll('.', ',')}',
                         style: GoogleFonts.orbitron(color: AppColors.amareloVale, fontWeight: FontWeight.bold, fontSize: 16),
@@ -197,7 +205,15 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Saldo Restante:', style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 12)),
+                        Expanded(
+                          child: Text(
+                            'Saldo Restante:',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 12),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
                         Text(
                           'R\$ ${remainingBalance.toStringAsFixed(2).replaceAll('.', ',')}',
                           style: GoogleFonts.orbitron(

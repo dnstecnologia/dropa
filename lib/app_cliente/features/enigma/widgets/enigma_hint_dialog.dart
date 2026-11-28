@@ -52,35 +52,41 @@ class EnigmaHintDialog extends StatelessWidget {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 34,
-                          height: 34,
-                          decoration: BoxDecoration(
-                            color: AppColors.amareloVale.withValues(alpha: 0.16),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5)),
-                          ),
-                          child: const Center(
-                            child: FaIcon(
-                              FontAwesomeIcons.key,
-                              color: AppColors.amareloVale,
-                              size: 14,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: AppColors.amareloVale.withValues(alpha: 0.16),
+                              shape: BoxShape.circle,
+                              border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5)),
+                            ),
+                            child: const Center(
+                              child: FaIcon(
+                                FontAwesomeIcons.key,
+                                color: AppColors.amareloVale,
+                                size: 14,
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        Text(
-                          'SEGREDO ANCESTRAL',
-                          style: GoogleFonts.cinzel(
-                            color: Colors.white,
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            letterSpacing: 1.2,
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'SEGREDO ANCESTRAL',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.cinzel(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                                letterSpacing: 1.2,
+                              ),
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: AppColors.cinzaMedio),

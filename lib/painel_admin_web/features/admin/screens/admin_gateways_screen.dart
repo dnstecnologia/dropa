@@ -18,11 +18,31 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
   bool _isLoading = true;
   String _selectedFilter = 'todos'; // 'todos', 'ativos', 'pix', 'cartao'
   List<GatewayItem> _gateways = [];
+  bool _aiHasKey = false;
+  String _aiSource = 'none';
+  String _aiMaskedKey = '';
+  String _aiModel = 'gemini-4-hydrogen';
 
   @override
   void initState() {
     super.initState();
     _loadGateways();
+    _loadAiStatus();
+  }
+
+  Future<void> _loadAiStatus() async {
+    try {
+      final res = await ParseCloudFunction('getAiConfigStatus').execute();
+      if (res.success && res.result is Map && mounted) {
+        final data = Map<String, dynamic>.from(res.result as Map);
+        setState(() {
+          _aiHasKey = data['hasKey'] == true;
+          _aiSource = (data['source'] ?? 'none').toString();
+          _aiMaskedKey = (data['maskedKey'] ?? '').toString();
+          _aiModel = (data['model'] ?? 'gemini-4-hydrogen').toString();
+        });
+      }
+    } catch (_) {}
   }
 
   // Lista padrão inicial com os 5 gateways mais populares
@@ -858,6 +878,8 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
         children: [
           // 1. BANNER DO GATEWAY ATIVO PRINCIPAL
           _buildActiveGatewayBanner(defaultGateway),
+          const SizedBox(height: 10),
+          _buildAiConfigBanner(),
           const SizedBox(height: 12),
 
           // 2. FILTROS E CONTAGEM
@@ -1268,6 +1290,297 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
             ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildAiConfigBanner() {
+    final String statusText = _aiHasKey
+        ? (_aiSource == 'env'
+            ? 'Ativa via variável GEMINI_API_KEY ($_aiMaskedKey)'
+            : 'Ativa via Painel Admin ($_aiMaskedKey)')
+        : 'Chave Gemini ainda não configurada no servidor';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.sidebarBackground,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: (_aiHasKey ? AppColors.amareloVale : Colors.orangeAccent)
+              .withValues(alpha: 0.45),
+          width: 1.1,
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: AppColors.amareloVale.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: AppColors.amareloVale.withValues(alpha: 0.45),
+              ),
+            ),
+            child: const FaIcon(
+              FontAwesomeIcons.wandMagicSparkles,
+              color: AppColors.amareloVale,
+              size: 18,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'IA GENERATIVA • STUDIO CREATOR (GEMINI)',
+                      style: GoogleFonts.inter(
+                        color: AppColors.amareloVale,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (_aiHasKey
+                                ? AppColors.verdeVale
+                                : Colors.redAccent)
+                            .withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        _aiHasKey ? 'CONECTADA ($_aiModel)' : 'PENDENTE',
+                        style: GoogleFonts.inter(
+                          color: _aiHasKey
+                              ? Colors.greenAccent
+                              : Colors.orangeAccent,
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$statusText. A chave nunca é exposta no app cliente.',
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 11,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          ElevatedButton.icon(
+            icon: const FaIcon(FontAwesomeIcons.key, size: 11),
+            label: const Text('Configurar IA'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.amareloVale,
+              foregroundColor: Colors.black,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              textStyle: GoogleFonts.inter(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            onPressed: _showAiConfigModal,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAiConfigModal() {
+    final keyCtrl = TextEditingController();
+    String selectedModel = _aiModel;
+    bool obscure = true;
+    bool isSaving = false;
+
+    const availableModels = [
+      'gemini-4-hydrogen',
+      'gemini-4-argon',
+      'gemini-3.5-flash-lite',
+    ];
+    if (!availableModels.contains(selectedModel)) {
+      selectedModel = 'gemini-4-hydrogen';
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) {
+          return AdminModal(
+            title: 'Configurar IA Gemini (Servidor)',
+            maxWidth: 520,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'A chave de API do Gemini fica protegida no Back4App e alimenta a Forja com IA do Studio Creator.',
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 12,
+                    height: 1.4,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'MODELO GEMINI',
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  initialValue: selectedModel,
+                  dropdownColor: AppColors.darkCardColor,
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    filled: true,
+                    fillColor: AppColors.darkCardColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
+                    ),
+                  ),
+                  items: availableModels
+                      .map((m) => DropdownMenuItem(value: m, child: Text(m)))
+                      .toList(),
+                  onChanged: (v) {
+                    if (v != null) {
+                      setModalState(() => selectedModel = v);
+                    }
+                  },
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'NOVA GEMINI API KEY (${_aiHasKey ? "atual: $_aiMaskedKey" : "opcional se usar env"})',
+                  style: GoogleFonts.inter(
+                    color: AppColors.cinzaMedio,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: keyCtrl,
+                  obscureText: obscure,
+                  style: GoogleFonts.inter(color: Colors.white, fontSize: 13),
+                  decoration: InputDecoration(
+                    hintText: 'AIza... (deixe em branco para manter a atual)',
+                    hintStyle: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      fontSize: 12,
+                    ),
+                    filled: true,
+                    fillColor: AppColors.darkCardColor,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12),
+                      ),
+                    ),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscure
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        color: AppColors.cinzaMedio,
+                        size: 18,
+                      ),
+                      onPressed: () => setModalState(() => obscure = !obscure),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed: isSaving ? null : () => Navigator.pop(ctx),
+                      child: const Text('Cancelar'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: isSaving
+                          ? null
+                          : () async {
+                              setModalState(() => isSaving = true);
+                              try {
+                                final res = await ParseCloudFunction(
+                                  'saveAiConfig',
+                                ).execute(
+                                  parameters: {
+                                    'model': selectedModel,
+                                    if (keyCtrl.text.trim().isNotEmpty)
+                                      'apiKey': keyCtrl.text.trim(),
+                                  },
+                                );
+                                if (res.success && ctx.mounted) {
+                                  Navigator.pop(ctx);
+                                  await _loadAiStatus();
+                                  if (mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Configuração da IA Gemini salva com segurança!',
+                                        ),
+                                        backgroundColor: AppColors.verdeVale,
+                                      ),
+                                    );
+                                  }
+                                } else {
+                                  throw Exception(
+                                    res.error?.message ?? 'Falha ao salvar',
+                                  );
+                                }
+                              } catch (e) {
+                                setModalState(() => isSaving = false);
+                                if (mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Erro: $e'),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.verdeVale,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const FaIcon(FontAwesomeIcons.check, size: 12),
+                      label: Text(isSaving ? 'Salvando...' : 'Salvar Config IA'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }

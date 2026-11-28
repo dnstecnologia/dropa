@@ -292,21 +292,28 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const FaIcon(FontAwesomeIcons.toolbox, color: AppColors.amareloVale, size: 18),
-                  const SizedBox(width: 10),
-                  Text(
-                    'ARSENAL DO CAÇADOR',
-                    style: GoogleFonts.cinzel(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      letterSpacing: 1.2,
+              Expanded(
+                child: Row(
+                  children: [
+                    const FaIcon(FontAwesomeIcons.toolbox, color: AppColors.amareloVale, size: 18),
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'ARSENAL DO CAÇADOR',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.cinzel(
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 1.0,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: 8),
               // Saldo Badge
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -391,14 +398,19 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  item.title,
-                                  style: GoogleFonts.poppins(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.white,
+                                Expanded(
+                                  child: Text(
+                                    item.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.poppins(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 Text(
                                   'R\$ ${item.price.toStringAsFixed(2).replaceAll('.', ',')}',
                                   style: GoogleFonts.orbitron(
