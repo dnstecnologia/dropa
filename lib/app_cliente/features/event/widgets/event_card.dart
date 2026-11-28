@@ -32,7 +32,7 @@ class _EventCardState extends ConsumerState<EventCard> {
   double _scale = 1.0;
   bool _isLaunching = false;
 
-  Future<void> _handleTap({bool forceDetails = false}) async {
+  Future<void> _handleTap() async {
     if (_isLaunching) return;
     setState(() {
       _scale = 1.0;
@@ -46,7 +46,6 @@ class _EventCardState extends ConsumerState<EventCard> {
         ref,
         event: widget.event,
         playerData: widget.playerData,
-        forceDetails: forceDetails,
         onReturn: widget.onReturn,
       );
     } finally {
@@ -270,32 +269,6 @@ class _EventCardState extends ConsumerState<EventCard> {
                                 ),
                               ),
                               const SizedBox(width: 6),
-                              if (isExpressFindAndWin) ...[
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => _handleTap(forceDetails: true),
-                                  child: Container(
-                                    width: 24,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFF0C242C),
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: const Color(0xFF00A4B4)
-                                            .withValues(alpha: 0.45),
-                                      ),
-                                    ),
-                                    child: const Center(
-                                      child: FaIcon(
-                                        FontAwesomeIcons.info,
-                                        size: 9.5,
-                                        color: Color(0xFF00A4B4),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 6),
-                              ],
                               _buildHeaderBadge(
                                 icon: isClassic
                                     ? FontAwesomeIcons.trophy
