@@ -1,11 +1,11 @@
 {
-    "name": "oenigma",
-    "short_name": "oenigma",
+    "name": "Dropa Admin",
+    "short_name": "Dropa Admin",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0B1115",
     "theme_color": "#0B1115",
-    "description": "A new Flutter project.",
+    "description": "Dropa — Caça ao Tesouro Real",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

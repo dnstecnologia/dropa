@@ -35700,7 +35700,7 @@ s=1
 break}a0=t.N
 g=a6.T(0,"title",a0)
 f=g==null?a6.T(0,"name",a0):g
-n=f==null?"Expedi\xe7\xe3o Enigma":f
+n=f==null?"Expedi\xe7\xe3o Dropa":f
 e=a6.T(0,"location",a0)
 m=e==null?"":e
 p=4
@@ -126424,7 +126424,7 @@ q=B.G.b_(0.1)
 p=A.bs(20)
 o=A.dw(B.G.b_(0.35),1)
 n=t.p
-return A.mc(A.nd(!0,A.b3(A.c([B.bL0,A.bb(A.ih(A.m7(A.b3(A.c([A.b3(A.c([l,B.c7,s,B.cI,r,B.b2,A.c1(m,A.a3("ACESSO ISOLADO \u2022 E-MAIL E SENHA DO CRIADOR",m,m,m,A.aZ().$4$color$fontSize$fontWeight$letterSpacing(B.G,9.5,B.ae,0.8),B.bL,m),B.Z,m,m,new A.bF(q,m,o,p,m,m,B.ao),m,m,m,B.CM,m,m,m)],n),B.P,B.H,B.N),B.a3f,this.arn(),B.mu,this.arA()],n),B.P,B.h2,B.N),m,B.abT,B.f1,B.bn),m,m),1)],n),B.P,B.H,B.N),B.a4,!0),m)},
+return A.mc(A.nd(!0,A.b3(A.c([B.bKY,A.bb(A.ih(A.m7(A.b3(A.c([A.b3(A.c([l,B.c7,s,B.cI,r,B.b2,A.c1(m,A.a3("ACESSO ISOLADO \u2022 E-MAIL E SENHA DO CRIADOR",m,m,m,A.aZ().$4$color$fontSize$fontWeight$letterSpacing(B.G,9.5,B.ae,0.8),B.bL,m),B.Z,m,m,new A.bF(q,m,o,p,m,m,B.ao),m,m,m,B.CM,m,m,m)],n),B.P,B.H,B.N),B.a3f,this.arn(),B.mu,this.arA()],n),B.P,B.h2,B.N),m,B.abT,B.f1,B.bn),m,m),1)],n),B.P,B.H,B.N),B.a4,!0),m)},
 arn(){var s,r,q,p,o=this,n=null,m=t.p,l=A.c([],m)
 if(o.as!=null){s=B.bE.b_(0.14)
 r=A.bs(14)
@@ -126555,7 +126555,7 @@ o=q?B.acw:B.eC
 n=q?B.K:B.G
 q=q?B.B:B.O
 r.push(A.bb(A.j_(n,q,o,m.CW,p,m.gaD5()),2))
-return A.mc(A.nd(!0,A.b3(A.c([B.bKZ,A.bb(A.m7(A.b3(A.c([k,B.a3d,s,B.mu,A.b0(r,B.P,B.H,B.N,0,l)],j),B.aD,B.H,B.N),l,B.fK,B.f1,B.bn),1)],j),B.P,B.H,B.N),B.a4,!0),l)},
+return A.mc(A.nd(!0,A.b3(A.c([B.bL_,A.bb(A.m7(A.b3(A.c([k,B.a3d,s,B.mu,A.b0(r,B.P,B.H,B.N,0,l)],j),B.aD,B.H,B.N),l,B.fK,B.f1,B.bn),1)],j),B.P,B.H,B.N),B.a4,!0),l)},
 arB(){var s=this,r=null
 return A.By(A.b3(A.c([B.bLq,B.c7,A.cv(s.x,"seu@email.com",B.vM,B.K,r,B.tl,"E-mail",1,!1,r,B.aK,!1,new A.b0p()),B.aC,A.cv(s.y,"M\xednimo de 6 caracteres",B.nQ,B.G,r,r,"Senha",1,!0,r,B.aK,!1,new A.b0q()),B.aC,A.cv(s.z,"Repita sua senha",B.iX,B.G,r,r,"Confirmar Senha",1,!0,r,B.aK,!1,new A.b0r(s))],t.p),B.aD,B.H,B.N),s.ay)},
 arC(){var s,r=this,q=null,p=B.G.b_(0.08),o=A.bs(12),n=A.dw(B.G.b_(0.35),1)
@@ -128297,7 +128297,7 @@ e===$&&A.b()
 d=n.dx
 d===$&&A.b()
 s=8
-return A.l(j.agS(e,"Brasil","Expedi\xe7\xe3o O Enigma",i,f,a0,g,b,d,h),$async$AJ)
+return A.l(j.agS(e,"Brasil","Expedi\xe7\xe3o Dropa",i,f,a0,g,b,d,h),$async$AJ)
 case 8:m=a3
 if(n.c==null){s=1
 break}n.O(new A.aRm(n,m))
@@ -128349,7 +128349,7 @@ f===$&&A.b()
 e=n.dx
 e===$&&A.b()
 s=7
-return A.l(j.agU(f,"Brasil","Expedi\xe7\xe3o O Enigma",i,g,b,h,"hints_only",e),$async$Fv)
+return A.l(j.agU(f,"Brasil","Expedi\xe7\xe3o Dropa",i,g,b,h,"hints_only",e),$async$Fv)
 case 7:m=a1
 if(n.c==null){s=1
 break}d=t.kc.a(J.a4(m,"hints"))
@@ -129988,7 +129988,7 @@ gavH(){var s=B.m.an(this.w.a.a)
 s=J.A4(this.z,new A.aSH(this,s.toLowerCase()))
 s=A.a2(s,s.$ti.i("y.E"))
 return s},
-K(a){var s,r,q,p,o,n,m=this,l=null,k=m.gavH(),j=J.A4(m.z,new A.aSN()).gp(0),i=J.bd(m.z),h=A.b6P(B.G,B.O,B.vT,A.a3("NOVO EVENTO",l,l,l,A.aZ().$3$fontSize$fontWeight$letterSpacing(11.5,B.aX,0.7),l,l),m.gaE7()),g=m.gaCa(),f=A.Dr(B.G,B.Ds,"FORJA DE EXPEDI\xc7\xd5ES",l,!1,"STUDIO CREATOR",A.yO(B.vL,B.K,g)),e=t.p
+K(a){var s,r,q,p,o,n,m=this,l=null,k=m.gavH(),j=J.A4(m.z,new A.aSN()).gp(0),i=J.bd(m.z),h=A.b6P(B.G,B.O,B.vT,A.a3("NOVO EVENTO",l,l,l,A.aZ().$3$fontSize$fontWeight$letterSpacing(11.5,B.aX,0.7),l,l),m.gaE7()),g=m.gaCa(),f=A.Dr(B.G,B.Ds,"FORJA DE EXPEDI\xc7\xd5ES",l,!1,"DROPA STUDIO",A.yO(B.vL,B.K,g)),e=t.p
 i=A.b0(A.c([A.bb(new A.EK("EXPEDI\xc7\xd5ES",""+J.bd(m.z),B.K,B.ef,l),1),B.bK,A.bb(new A.EK("ATIVAS",""+j,B.G,B.l0,l),1),B.bK,A.bb(new A.EK("RASCUNHOS",""+(i-j),B.al,B.nR,l),1)],e),B.P,B.H,B.N,0,l)
 s=A.c([B.a9d,B.bj,B.K.b_(0.16)],t.t_)
 r=A.bs(18)
@@ -130477,7 +130477,7 @@ m=A.bb(A.nh(B.ex,A.c([new A.J3(new A.aTj(k),new A.w_(0,r,0,16.2),B.bb4,!1,q,n,ne
 o=A.b0(A.c([B.bLj,B.bg,B.bLk],l),B.P,B.H,B.N,0,j)
 n=A.bs(12)
 q=A.dw(B.bs,1)
-return A.mc(A.b3(A.c([B.bL_,m,A.c1(j,A.nd(!0,A.b3(A.c([o,B.b2,A.c1(j,A.b0(A.c([B.adF,B.bg,A.bb(A.a3(i+", "+s,j,j,j,A.ff().$3$color$fontSize$fontWeight(B.B,12.5,B.b5),j,j),1)],l),B.P,B.H,B.N,0,j),B.Z,j,j,new A.bF(B.by,j,q,n,j,j,B.ao),j,j,j,B.abr,j,j,j),B.aP,A.j_(B.K,B.B,B.eC,!1,"CONFIRMAR COORDENADAS",new A.aTl(k,a))],l),B.aD,B.H,B.N),B.a4,!1),B.Z,j,j,B.B2,j,j,j,B.CR,j,j,j)],l),B.P,B.H,B.N),j)}}
+return A.mc(A.b3(A.c([B.bL0,m,A.c1(j,A.nd(!0,A.b3(A.c([o,B.b2,A.c1(j,A.b0(A.c([B.adF,B.bg,A.bb(A.a3(i+", "+s,j,j,j,A.ff().$3$color$fontSize$fontWeight(B.B,12.5,B.b5),j,j),1)],l),B.P,B.H,B.N,0,j),B.Z,j,j,new A.bF(B.by,j,q,n,j,j,B.ao),j,j,j,B.abr,j,j,j),B.aP,A.j_(B.K,B.B,B.eC,!1,"CONFIRMAR COORDENADAS",new A.aTl(k,a))],l),B.aD,B.H,B.N),B.a4,!1),B.Z,j,j,B.B2,j,j,j,B.CR,j,j,j)],l),B.P,B.H,B.N),j)}}
 A.aTc.prototype={
 $0(){return this.a.f=!0},
 $S:0}
@@ -130858,10 +130858,10 @@ k=i.QZ("Receita Bruta Estimada","R$ "+B.o.ad(k==null?0:k,2),!0)
 j=i.y
 j.toString
 j=A.hr(J.a4(j,"netRevenue"))
-B.f.I(e,A.c([B.bLo,B.b2,A.dC(p,A.b3(A.c([l,B.aP,o,n,m,k,i.R_("Receita L\xedquida Estimada","R$ "+B.o.ad(j==null?0:j,2),!0,B.G)],q),B.aD,B.H,B.N),B.a4,h,B.bX),B.c7],q))}e.push(A.dC(h,A.b0(A.c([B.bL9,B.cR,A.bb(A.b3(A.c([A.a3("STUDIO CREATOR MOBILE-FIRST",h,h,h,A.aZ().$3$color$fontSize$fontWeight(B.B,12,B.ae),h,h),B.a3h,A.a3("Focado na cria\xe7\xe3o e publica\xe7\xe3o r\xe1pida de eventos, fases, enigmas e pistas em campo.",h,h,h,A.bZ().$3$color$fontSize$height(B.al,11.5,1.4),h,h)],q),B.bN,B.H,B.N),1)],q),B.P,B.H,B.N,0,h),B.a4,h,B.bX))
+B.f.I(e,A.c([B.bLo,B.b2,A.dC(p,A.b3(A.c([l,B.aP,o,n,m,k,i.R_("Receita L\xedquida Estimada","R$ "+B.o.ad(j==null?0:j,2),!0,B.G)],q),B.aD,B.H,B.N),B.a4,h,B.bX),B.c7],q))}e.push(A.dC(h,A.b0(A.c([B.bL9,B.cR,A.bb(A.b3(A.c([A.a3("DROPA STUDIO \u2022 MOBILE-FIRST",h,h,h,A.aZ().$3$color$fontSize$fontWeight(B.B,12,B.ae),h,h),B.a3h,A.a3("Focado na cria\xe7\xe3o e publica\xe7\xe3o r\xe1pida de eventos, fases, enigmas e pistas em campo.",h,h,h,A.bZ().$3$color$fontSize$height(B.al,11.5,1.4),h,h)],q),B.bN,B.H,B.N),1)],q),B.P,B.H,B.N,0,h),B.a4,h,B.bX))
 e.push(B.mu)
 e.push(A.j_(B.bE,B.B,B.Dp,!1,"ENCERRAR SESS\xc3O",i.gaA9()))
-return A.mc(A.b3(A.c([B.bKY,A.bb(A.aES(B.bj,A.a_D(e,B.abA,B.mM),B.G,i.gaCf()),1)],q),B.P,B.H,B.N),h)},
+return A.mc(A.b3(A.c([B.bKZ,A.bb(A.aES(B.bj,A.a_D(e,B.abA,B.mM),B.G,i.gaCf()),1)],q),B.P,B.H,B.N),h)},
 Ga(a,b,c,d){var s=null,r=t.p
 return A.dC(s,A.b3(A.c([A.b0(A.c([A.eL(c,d,14),A.a3(b,s,s,s,A.ff().$3$color$fontSize$fontWeight(B.B,20,B.b5),s,s)],r),B.P,B.dG,B.N,0,s),B.cI,A.a3(a,s,s,s,A.aZ().$4$color$fontSize$fontWeight$letterSpacing(d,10,B.ae,0.7),s,s)],r),B.bN,B.h2,B.N),B.a4,s,B.abs)},
 R_(a,b,c,d){var s=null,r=A.a3(a,s,s,s,A.bZ().$2$color$fontSize(B.al,12),s,s)
@@ -130896,7 +130896,7 @@ else s=!1
 return s},
 $S:41}
 A.amJ.prototype={
-$1(a){var s=null,r=t.n_,q=A.c([A.bcM(A.c([A.DA("ENIGMA STUDIO \u2022 PLACAS DE CAMPO",s,A.DI(s,B.yI,s,s,s,s,s,s,s,B.fX,s,s,10,s,B.eg,s,!0,s,s,s,s),s),A.DA(this.a,s,A.DI(s,s,s,s,s,s,s,s,s,B.fX,s,s,16,s,B.eg,s,!0,s,s,s,s),s)],r),B.Cf,B.xr)],r)
+$1(a){var s=null,r=t.n_,q=A.c([A.bcM(A.c([A.DA("DROPA STUDIO \u2022 PLACAS DE CAMPO",s,A.DI(s,B.yI,s,s,s,s,s,s,s,B.fX,s,s,10,s,B.eg,s,!0,s,s,s,s),s),A.DA(this.a,s,A.DI(s,s,s,s,s,s,s,s,s,B.fX,s,s,16,s,B.eg,s,!0,s,s,s,s),s)],r),B.Cf,B.xr)],r)
 r=this.b
 if(r.length!==0)J.d_(q,A.DA(r,s,B.bQ2,s))
 return new A.xP(B.abb,new A.a2Z(B.uc,B.bb1,B.xr,B.Cg,B.A7,new A.IL(),q))},
@@ -130919,7 +130919,7 @@ j=A.bcq(new A.akG(j,j,j,j),A.bce(10),m)
 p=A.DA("ENIGMA #"+A.j(h),m,A.DI(m,B.yI,m,m,m,m,m,m,m,B.fX,m,m,9,m,B.eg,m,!0,m,m,m,m),m)
 o=A.DA(q,2,A.DI(m,m,m,m,m,m,m,m,m,B.fX,m,m,12,m,B.eg,m,!0,m,m,m,m),B.bLX)
 n=A.bcq(m,A.bce(4),B.bEY)
-return A.bcQ(A.bcM(A.c([p,new A.m8(m,3,m),o,new A.m8(m,10,m),new A.VI(r,new A.akb(m,B.a5f),140,140),new A.m8(m,8,m),A.bcQ(A.DA(r,m,A.DI(m,m,m,m,m,m,m,m,m,B.fX,m,m,10,m,B.eg,m,!0,m,m,m,m),m),n,B.ac2,m),new A.m8(m,4,m),A.DA("Escaneie com o App O Enigma",m,B.bNc,m)],t.n_),B.Cg,B.bb2),j,B.abt,245)},
+return A.bcQ(A.bcM(A.c([p,new A.m8(m,3,m),o,new A.m8(m,10,m),new A.VI(r,new A.akb(m,B.a5f),140,140),new A.m8(m,8,m),A.bcQ(A.DA(r,m,A.DI(m,m,m,m,m,m,m,m,m,B.fX,m,m,10,m,B.eg,m,!0,m,m,m,m),m),n,B.ac2,m),new A.m8(m,4,m),A.DA("Escaneie com o App Dropa",m,B.bNc,m)],t.n_),B.Cg,B.bb2),j,B.abt,245)},
 $S:767}
 A.B0.prototype={
 K(a){var s,r,q,p,o,n,m,l,k,j,i,h,g,f,e=null,d=this.c,c=t.N,b=d.T(0,"title",c)
@@ -131516,7 +131516,7 @@ $0(){return A.ci(this.a,!1).f6(!0)},
 $S:0}
 A.a4z.prototype={
 K(a){var s=null,r=A.bwK(A.yX(s,B.bU,s,s,s,s,s,s,s,s).ok).aMk(B.B,B.B)
-return new A.K6(B.a9U,"O Enigma \u2022 Studio Creator",A.yX(A.bc4(B.ab,!0,s,s,0,B.DX,A.aZ().$4$color$fontSize$fontWeight$letterSpacing(B.B,16,B.ae,0.8)),B.bU,B.bj,B.a8T,new A.Bk(A.b6H(s,s,B.K,s,s,s,s,s,s,B.B,s,s,B.abN,s,new A.cn(A.bs(16),B.V),s,s,s,A.aZ().$3$fontSize$fontWeight$letterSpacing(13,B.ae,0.8),s)),B.adL,B.K,B.hC,r,!0),!1,s)}}
+return new A.K6(B.a9U,"Dropa Studio",A.yX(A.bc4(B.ab,!0,s,s,0,B.DX,A.aZ().$4$color$fontSize$fontWeight$letterSpacing(B.B,16,B.ae,0.8)),B.bU,B.bj,B.a8T,new A.Bk(A.b6H(s,s,B.K,s,s,s,s,s,s,B.B,s,s,B.abN,s,new A.cn(A.bs(16),B.V),s,s,s,A.aZ().$3$fontSize$fontWeight$letterSpacing(13,B.ae,0.8),s)),B.adL,B.K,B.hC,r,!0),!1,s)}}
 A.b01.prototype={
 tj(a,b){return this.ahH(0,b)},
 ahH(a,b){var s=0,r=A.t(t.B),q,p=this
@@ -131603,19 +131603,20 @@ break
 default:i=k}A:{break A}B:{if(B.UM===j){q=0.8
 break B}if(B.UN===j){q=1.2
 break B}q=1.8
-break B}r=A.a3("O ENIGMA",k,k,k,A.baa().$4$color$fontSize$fontWeight$letterSpacing(B.B,r,B.ae,j===B.UM?1:1.5),k,k)
-p=B.G.b_(0.15)
-o=A.bs(6)
-n=A.dw(B.G.b_(0.4),1)
-m=t.p
-o=A.aqg(B.aU,A.b0(A.c([r,B.bg,A.c1(k,A.a3("ADM",k,k,k,A.baa().$4$color$fontSize$fontWeight$letterSpacing(B.G,i+1,B.ae,1),k,k),B.Z,k,k,new A.bF(p,k,n,o,k,k,B.ao),k,k,k,B.abZ,k,k,k)],m),B.P,B.H,B.aN,0,k),B.iD)
-i=A.c([o,B.a3g,A.aqg(B.aU,A.a3("STUDIO CREATOR MOBILE",1,B.b7,k,A.bZ().$4$color$fontSize$fontWeight$letterSpacing(B.uC,i,B.cF,q),k,k),B.iD)],m)
+break B}p=t.p
+r=A.c([A.a3("DROPA",k,k,k,A.baa().$4$color$fontSize$fontWeight$letterSpacing(B.B,r,B.ae,j===B.UM?1:1.5),k,k)],p)
+o=B.G.b_(0.15)
+n=A.bs(6)
+m=A.dw(B.G.b_(0.4),1)
+B.f.I(r,A.c([B.bg,A.c1(k,A.a3("STUDIO",k,k,k,A.baa().$4$color$fontSize$fontWeight$letterSpacing(B.G,i+1,B.ae,1),k,k),B.Z,k,k,new A.bF(o,k,m,n,k,k,B.ao),k,k,k,B.abZ,k,k,k)],p))
+r=A.aqg(B.aU,A.b0(r,B.P,B.H,B.aN,0,k),B.iD)
+i=A.c([r,B.a3g,A.aqg(B.aU,A.a3("DROPA STUDIO",1,B.b7,k,A.bZ().$4$color$fontSize$fontWeight$letterSpacing(B.uC,i,B.cF,q),k,k),B.iD)],p)
 j=j===B.UO
 if(j){r=B.K.b_(0.12)
 q=A.bs(20)
-p=A.dw(B.K.b_(0.3),1)
-B.f.I(i,A.c([B.b2,A.c1(k,A.b0(A.c([A.c1(k,k,B.Z,k,k,B.a6o,k,6,k,k,k,k,6),B.eW,A.a3("Terminal Seguro \u2022 v2.0",k,k,k,A.bZ().$4$color$fontSize$fontWeight$letterSpacing(B.K,10.5,B.b5,0.4),k,k)],m),B.P,B.H,B.aN,0,k),B.Z,k,k,new A.bF(r,k,p,q,k,k,B.ao),k,k,k,B.abk,k,k,k)],m))}l=A.b3(i,B.P,B.H,B.aN)
-return A.b3(A.c([new A.abc(s,k),A.eD(k,j?18:12,k),l],m),B.P,B.H,B.aN)}}
+o=A.dw(B.K.b_(0.3),1)
+B.f.I(i,A.c([B.b2,A.c1(k,A.b0(A.c([A.c1(k,k,B.Z,k,k,B.a6o,k,6,k,k,k,k,6),B.eW,A.a3("Terminal Seguro \u2022 v2.0",k,k,k,A.bZ().$4$color$fontSize$fontWeight$letterSpacing(B.K,10.5,B.b5,0.4),k,k)],p),B.P,B.H,B.aN,0,k),B.Z,k,k,new A.bF(r,k,o,q,k,k,B.ao),k,k,k,B.abk,k,k,k)],p))}l=A.b3(i,B.P,B.H,B.aN)
+return A.b3(A.c([new A.abc(s,k),A.eD(k,j?18:12,k),l],p),B.P,B.H,B.aN)}}
 A.abc.prototype={
 K(a){var s=null,r=this.c,q=A.c([new A.eb(2,B.cV,B.K.b_(0.35),B.E,r*0.35),new A.eb(0,B.cV,B.G.b_(0.2),B.YR,r*0.2)],t.sq)
 return A.c1(s,A.b77("assets/images/compass_icon.png",s,B.fa,B.B3,r,r),B.Z,s,s,new A.bF(s,s,s,s,q,s,B.ea),s,r,s,s,s,s,r)}}
@@ -151547,14 +151548,14 @@ B.fq=new A.Nv(0,"miter")
 B.zB=new A.Nv(1,"round")
 B.bKV=new A.Nv(2,"bevel")
 B.bKW=new A.Dq(null,null,null,null,0,null,null,null,0,null,null)
+B.bKY=new A.qK("DROPA STUDIO","MODO CRIADOR \u2022 MOBILE",B.dP,B.G,!1,null,null,null)
 B.afb=new A.aM(62145,"FontAwesomeRegular","font_awesome_flutter",!1)
 B.acB=new A.aR(B.afb)
-B.bKY=new A.qK("PERFIL DO CRIADOR","CONTA PARCEIRA",B.acB,B.K,!1,null,null,null)
+B.bKZ=new A.qK("PERFIL DO CRIADOR","CONTA PARCEIRA",B.acB,B.K,!1,null,null,null)
 B.aeP=new A.aM(62004,"FontAwesomeSolid","font_awesome_flutter",!1)
 B.acx=new A.aR(B.aeP)
-B.bKZ=new A.qK("CADASTRO DE CRIADOR","NOVO PARCEIRO",B.acx,B.K,!0,null,null,null)
-B.bL_=new A.qK("ALVO NO MAPA","RAIO T\xc1TICO",B.hK,B.K,!0,null,null,null)
-B.bL0=new A.qK("STUDIO CREATOR","MODO CRIADOR \u2022 MOBILE",B.dP,B.G,!1,null,null,null)
+B.bL_=new A.qK("CADASTRO DE CRIADOR","NOVO PARCEIRO",B.acx,B.K,!0,null,null,null)
+B.bL0=new A.qK("ALVO NO MAPA","RAIO T\xc1TICO",B.hK,B.K,!0,null,null,null)
 B.bL1=new A.qK("RECUPERAR SENHA","SEGURAN\xc7A",B.iX,B.G,!0,null,null,null)
 B.bL2=new A.i4(B.dP,B.G,40,16,null)
 B.bL3=new A.i4(B.vQ,B.G,36,15,null)
