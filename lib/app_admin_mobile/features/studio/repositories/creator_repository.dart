@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 final creatorRepositoryProvider = Provider<CreatorRepository>((ref) {
@@ -48,12 +49,65 @@ class CreatorRepository {
     return [];
   }
 
+  /// Retorna o `@instagram` salvo do criador (sincronizando do servidor ou último evento).
+  Future<String> fetchPreferredCreatorInstagram() async {
+    final initialUser = await getCurrentUser();
+    if (initialUser == null) return '';
+    ParseUser user = initialUser;
+
+    final cachedIg = IdentityValidators.normalizeInstagramHandle(
+      user.get<String>('creatorInstagram') ?? user.get<String>('instagram'),
+    );
+    if (cachedIg.isNotEmpty) return cachedIg;
+
+    if (user.sessionToken != null && user.sessionToken!.isNotEmpty) {
+      try {
+        final serverResp = await ParseUser.getCurrentUserFromServer(
+          user.sessionToken!,
+        );
+        if ((serverResp?.success ?? false) && serverResp?.result is ParseUser) {
+          user = serverResp!.result as ParseUser;
+          final serverIg = IdentityValidators.normalizeInstagramHandle(
+            user.get<String>('creatorInstagram') ?? user.get<String>('instagram'),
+          );
+          if (serverIg.isNotEmpty) return serverIg;
+        }
+      } catch (_) {}
+    }
+
+    if (user.objectId != null) {
+      try {
+        final events = await fetchEvents();
+        for (final ev in events) {
+          final evIg = IdentityValidators.normalizeInstagramHandle(
+            ev.get<String>('creatorInstagram') ?? ev.get<String>('instagram'),
+          );
+          if (evIg.isNotEmpty) {
+            user.set<String>('creatorInstagram', evIg);
+            await user.pin();
+            return evIg;
+          }
+        }
+      } catch (_) {}
+    }
+
+    return '';
+  }
+
   Future<String> saveEvent({
     String? eventId,
     required Map<String, dynamic> data,
   }) async {
     final user = await getCurrentUser();
     final payloadData = Map<String, dynamic>.from(data);
+
+    final rawPayloadIg = payloadData['creatorInstagram']?.toString();
+    final normPayloadIg = IdentityValidators.normalizeInstagramHandle(rawPayloadIg);
+    if (normPayloadIg.isNotEmpty) {
+      payloadData['creatorInstagram'] = normPayloadIg;
+    } else {
+      payloadData.remove('creatorInstagram');
+    }
 
     if (eventId == null && user?.objectId != null) {
       payloadData.putIfAbsent('creatorId', () => user!.objectId);
@@ -62,11 +116,11 @@ class CreatorRepository {
         'creatorName',
         () => user!.get<String>('name') ?? user.username ?? 'Criador',
       );
-      final userIg =
-          user!.get<String>('creatorInstagram') ??
-          user.get<String>('instagram');
-      if (userIg != null && userIg.trim().isNotEmpty) {
-        payloadData.putIfAbsent('creatorInstagram', () => userIg.trim());
+      final userIg = IdentityValidators.normalizeInstagramHandle(
+        user!.get<String>('creatorInstagram') ?? user.get<String>('instagram'),
+      );
+      if (userIg.isNotEmpty) {
+        payloadData.putIfAbsent('creatorInstagram', () => userIg);
       }
     }
 
@@ -81,6 +135,17 @@ class CreatorRepository {
 
     if (!response.success) {
       throw Exception(response.error?.message ?? 'Erro ao salvar evento.');
+    }
+
+    final savedIg = (response.result is Map &&
+            response.result['creatorInstagram'] != null)
+        ? response.result['creatorInstagram'].toString()
+        : (payloadData['creatorInstagram']?.toString() ?? '');
+    if (user != null && savedIg.isNotEmpty) {
+      user.set<String>('creatorInstagram', savedIg);
+      try {
+        await user.pin();
+      } catch (_) {}
     }
 
     if (response.result is Map && response.result['eventId'] != null) {

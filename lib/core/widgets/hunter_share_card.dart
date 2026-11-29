@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/app_links.dart';
 
 /// Passaporte do Caçador: Card celebrativo para compartilhamento em redes sociais
 /// (Instagram Stories, WhatsApp, TikTok e Twitter)
@@ -70,9 +71,12 @@ class _HunterShareCardState extends State<HunterShareCard> {
         throw Exception('Falha ao renderizar imagem do cartão.');
       }
 
+      final shareLink = widget.referralCode != null && widget.referralCode!.trim().isNotEmpty
+          ? AppLinks.playerReferralUrl(widget.referralCode!)
+          : AppLinks.productionPlayerBaseUrl;
       final shareText = '🏆 Acabei de desvendar um enigma em "${widget.eventTitle}" no app O Enigma! '
           '${widget.prizeWon > 0 ? "Ganhei R\$ ${widget.prizeWon.toStringAsFixed(2).replaceAll('.', ',')} reais em prêmio real! " : ""}'
-          'Baixe o app e dispute prêmios você também: https://dnstecnologia.github.io/oenigma';
+          'Entre pelo meu link e dispute prêmios com bônus inicial: $shareLink';
 
       if (kIsWeb) {
         await SharePlus.instance.share(

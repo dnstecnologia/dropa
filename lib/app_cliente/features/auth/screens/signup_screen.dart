@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
+import 'package:oenigma/app_cliente/features/home/providers/deep_link_provider.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/core/utils/identity_validators.dart';
 
@@ -21,9 +22,37 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _cpfController = TextEditingController();
   final _birthDateController = TextEditingController();
   final _phoneController = TextEditingController();
+  final _referralController = TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
+  bool _showReferralField = false;
+  String? _capturedReferralCode;
+
+  @override
+  void initState() {
+    super.initState();
+    final initialRef =
+        extractDeepLinkReferralCode(Uri.base) ??
+        ref.read(deepLinkReferralCodeProvider);
+    if (initialRef != null) {
+      _capturedReferralCode = initialRef;
+      _referralController.text = initialRef;
+    } else {
+      _loadPendingReferral();
+    }
+  }
+
+  Future<void> _loadPendingReferral() async {
+    final pending = await readPendingReferralCode();
+    if (!mounted || pending == null) return;
+    if (_referralController.text.trim().isEmpty) {
+      setState(() {
+        _capturedReferralCode = pending;
+        _referralController.text = pending;
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -31,6 +60,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _cpfController.dispose();
     _birthDateController.dispose();
     _phoneController.dispose();
+    _referralController.dispose();
     super.dispose();
   }
 
@@ -38,12 +68,17 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _isLoading = true);
 
+    final referralCandidate = _referralController.text.trim().isNotEmpty
+        ? _referralController.text.trim()
+        : _capturedReferralCode;
+
     final authRepository = ref.read(authRepositoryProvider);
     final error = await authRepository.signUpPlayer(
       fullName: _fullNameController.text.trim(),
       cpf: _cpfController.text,
       birthDate: _birthDateController.text.trim(),
       phone: _phoneController.text.trim(),
+      referralCode: referralCandidate,
     );
 
     if (!mounted) return;
@@ -417,8 +452,109 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                     ],
                     validator: IdentityValidators.validatePhoneField,
                   ),
+                  const SizedBox(height: 16),
 
-                  const SizedBox(height: 24),
+                  if (_capturedReferralCode != null && !_showReferralField)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.verdeVale.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.verdeVale.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const FaIcon(
+                            FontAwesomeIcons.gift,
+                            color: AppColors.amareloVale,
+                            size: 14,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Convite $_capturedReferralCode ativo (+R\$ 2,00 de bônus)',
+                              style: GoogleFonts.inter(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            onTap: () =>
+                                setState(() => _showReferralField = true),
+                            child: Text(
+                              'Alterar',
+                              style: GoogleFonts.inter(
+                                color: AppColors.amareloVale,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else if (_showReferralField) ...[
+                    _buildFieldLabel(
+                      'CÓDIGO DE INDICAÇÃO (OPCIONAL)',
+                      FontAwesomeIcons.gift,
+                    ),
+                    const SizedBox(height: 6),
+                    _buildTextFormField(
+                      controller: _referralController,
+                      hintText: 'ENIGMA-XXXXXX',
+                      icon: FontAwesomeIcons.ticket,
+                      useOrbitron: true,
+                      textCapitalization: TextCapitalization.characters,
+                      validator: (v) {
+                        if (v == null || v.trim().isEmpty) return null;
+                        if (normalizeReferralCode(v) == null) {
+                          return 'Código inválido (ex: ENIGMA-123ABC)';
+                        }
+                        return null;
+                      },
+                    ),
+                  ] else
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: GestureDetector(
+                        onTap: () => setState(() => _showReferralField = true),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const FaIcon(
+                                FontAwesomeIcons.gift,
+                                size: 12,
+                                color: AppColors.amareloVale,
+                              ),
+                              const SizedBox(width: 7),
+                              Flexible(
+                                child: Text(
+                                  'Tem um código de indicação? (+R\$ 2,00)',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GoogleFonts.inter(
+                                    color: AppColors.amareloVale,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+
+                  const SizedBox(height: 22),
                   Container(
                     height: 52,
                     decoration: BoxDecoration(

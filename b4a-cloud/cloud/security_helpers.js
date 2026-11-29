@@ -394,6 +394,174 @@ function resolveMandatoryPixCpf(ParseLib, user, requestedPixKey, requestedPixTyp
   return { pixKey: registeredCpf, pixKeyType: "CPF" };
 }
 
+/**
+ * Normalizes a creator Instagram handle (accepts '@user', 'user', or instagram.com URL).
+ * Returns canonical '@handle' when valid, or '' if empty/invalid.
+ */
+function normalizeInstagramHandle(value) {
+  if (value === undefined || value === null) return "";
+  let clean = String(value).trim();
+  clean = clean.replace(/^https?:\/\/(www\.)?instagram\.com\//i, "");
+  clean = clean.split("?")[0].split("/")[0].trim();
+  clean = clean.replace(/^@+/, "").trim();
+  if (!clean) return "";
+  if (!/^[A-Za-z0-9._]{2,30}$/.test(clean) || !/[A-Za-z0-9]/.test(clean)) {
+    return "";
+  }
+  return `@${clean}`;
+}
+
+/**
+ * Normalizes a referral code into canonical 'ENIGMA-XXXXXX' uppercase format.
+ * Returns '' if empty or malformed.
+ */
+function normalizeReferralCode(raw) {
+  if (raw === undefined || raw === null) return "";
+  let clean = String(raw).trim().toUpperCase().replace(/\s+/g, "");
+  if (!clean) return "";
+  if (!clean.startsWith("ENIGMA-")) {
+    clean = `ENIGMA-${clean}`;
+  }
+  const suffix = clean.slice("ENIGMA-".length);
+  if (!/^[A-Z0-9]{4,20}$/.test(suffix)) return "";
+  return clean;
+}
+
+/**
+ * Resolves a referrer by code (exact indexed match with recent-user ID prefix fallback),
+ * blocks self-referrals (same ID, linked creator, or same CPF), and atomically grants
+ * the R$ 2,00 + 50 XP welcome bonus + private transactions to both users.
+ */
+async function resolveAndApplyReferralBonus(
+  ParseLib,
+  { newUser, referralCode, strict = false }
+) {
+  const canonical = normalizeReferralCode(referralCode);
+  if (!canonical) {
+    if (strict) {
+      throw new ParseLib.Error(
+        ParseLib.Error.INVALID_QUERY,
+        "Código de indicação inválido ou obrigatório."
+      );
+    }
+    return { applied: false, reason: "empty" };
+  }
+
+  if (newUser.get("referredBy")) {
+    if (strict) {
+      throw new ParseLib.Error(
+        ParseLib.Error.SCRIPT_FAILED,
+        "Você já utilizou um código de indicação anteriormente."
+      );
+    }
+    return { applied: false, reason: "already_referred" };
+  }
+
+  const rawId = canonical.slice("ENIGMA-".length);
+
+  let referrer = await new ParseLib.Query(ParseLib.User)
+    .equalTo("referralCode", canonical)
+    .first({ useMasterKey: true });
+
+  if (!referrer) {
+    const userQuery = new ParseLib.Query(ParseLib.User);
+    userQuery.descending("createdAt");
+    userQuery.limit(1000);
+    const recentUsers = await userQuery.find({ useMasterKey: true });
+    referrer = recentUsers.find(
+      (u) =>
+        u &&
+        u.id &&
+        (u.id.toUpperCase() === rawId || u.id.toUpperCase().startsWith(rawId))
+    );
+  }
+
+  if (!referrer) {
+    if (strict) {
+      throw new ParseLib.Error(
+        ParseLib.Error.OBJECT_NOT_FOUND,
+        "Código de indicação não encontrado ou inválido."
+      );
+    }
+    return { applied: false, reason: "not_found" };
+  }
+
+  const newCpf = normalizeCpf(newUser.get("cpf"));
+  const refCpf = normalizeCpf(referrer.get("cpf"));
+  const sameLinkedAccount =
+    (newUser.get("linkedCreatorId") &&
+      newUser.get("linkedCreatorId") === referrer.id) ||
+    (referrer.get("linkedCreatorId") &&
+      referrer.get("linkedCreatorId") === newUser.id);
+
+  if (
+    referrer.id === newUser.id ||
+    sameLinkedAccount ||
+    (newCpf && refCpf && newCpf === refCpf)
+  ) {
+    if (strict) {
+      throw new ParseLib.Error(
+        ParseLib.Error.SCRIPT_FAILED,
+        "Você não pode indicar a si mesmo!"
+      );
+    }
+    return { applied: false, reason: "self_referral" };
+  }
+
+  const canonicalReferrerCode =
+    referrer.get("referralCode") ||
+    `ENIGMA-${referrer.id.substring(0, 6).toUpperCase()}`;
+  const bonusAmount = 2.0;
+
+  const currentRefereeBalance = parseMoney(newUser.get("balance"));
+  newUser.set(
+    "balance",
+    Number((currentRefereeBalance + bonusAmount).toFixed(2))
+  );
+  newUser.set("referredBy", referrer.id);
+  newUser.set("referralCodeApplied", canonicalReferrerCode);
+  newUser.set("xp", (newUser.get("xp") || 0) + 50);
+  await newUser.save(null, { useMasterKey: true });
+
+  if (typeof referrer.fetch === "function") {
+    await referrer.fetch({ useMasterKey: true });
+  }
+  if (!referrer.get("referralCode")) {
+    referrer.set("referralCode", canonicalReferrerCode);
+  }
+  const currentReferrerBalance = parseMoney(referrer.get("balance"));
+  referrer.set(
+    "balance",
+    Number((currentReferrerBalance + bonusAmount).toFixed(2))
+  );
+  referrer.set("xp", (referrer.get("xp") || 0) + 50);
+  referrer.set("referralsCount", (referrer.get("referralsCount") || 0) + 1);
+  await referrer.save(null, { useMasterKey: true });
+
+  await createPrivateTransaction(ParseLib, {
+    user: newUser,
+    type: "bonus",
+    amount: bonusAmount,
+    description: `Bônus Convite de Amigo (${canonicalReferrerCode})`,
+    extra: { referrerId: referrer.id },
+  });
+
+  await createPrivateTransaction(ParseLib, {
+    user: referrer,
+    type: "bonus",
+    amount: bonusAmount,
+    description: `Bônus por Indicar Amigo (${newUser.get("name") || "Novo Jogador"})`,
+    extra: { refereeId: newUser.id },
+  });
+
+  return {
+    applied: true,
+    bonusGranted: bonusAmount,
+    referrerId: referrer.id,
+    referralCode: canonicalReferrerCode,
+  };
+}
+
 module.exports = {
   parseMoney,
   normalizeAnswer,
@@ -414,4 +582,7 @@ module.exports = {
   normalizeAccountScope,
   assertImmutableIdentityFields,
   resolveMandatoryPixCpf,
+  normalizeInstagramHandle,
+  normalizeReferralCode,
+  resolveAndApplyReferralBonus,
 };

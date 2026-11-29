@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,7 @@ import 'package:oenigma/app_admin_mobile/features/studio/widgets/creator_enigma_
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/creator_event_editor_sheet.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/app_links.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 /// Cockpit mobile-first de uma Expedição: permite editar evento, publicar/pausar,
@@ -235,12 +235,10 @@ class _CreatorEventCockpitScreenState
 
   Future<void> _copyInviteLink() async {
     final eventId = _event.objectId ?? '';
-    final link = kIsWeb && Uri.base.scheme.startsWith('http')
-        ? '${Uri.base.origin}${Uri.base.path}?eventId=$eventId'
-        : 'https://oenigma.app/?eventId=$eventId';
+    final link = AppLinks.playerEventInviteUrl(eventId);
     await Clipboard.setData(ClipboardData(text: link));
     if (mounted) {
-      showStudioSnackBar(context, 'Link de convite copiado: $link');
+      showStudioSnackBar(context, 'Link de divulgação copiado: $link');
     }
   }
 

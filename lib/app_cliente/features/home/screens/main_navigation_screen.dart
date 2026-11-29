@@ -68,6 +68,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
       ref,
       event: target,
       playerData: playerData,
+      forceDetails: true,
+      onReturn: () {
+        ref.invalidate(homeEventsProvider);
+      },
     );
   }
 
@@ -200,6 +204,7 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
           final List<dynamic> allPlayers = data['allPlayers'] ?? [];
 
           final pendingDeepLink = ref.watch(deepLinkEventIdProvider);
+          ref.watch(deepLinkReferralCodeProvider);
           if (pendingDeepLink != null && pendingDeepLink != _handledDeepLinkId) {
             _handledDeepLinkId = pendingDeepLink;
             WidgetsBinding.instance.addPostFrameCallback((_) {

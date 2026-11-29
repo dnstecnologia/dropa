@@ -19,6 +19,9 @@ const {
   normalizeAccountScope,
   assertImmutableIdentityFields,
   resolveMandatoryPixCpf,
+  normalizeInstagramHandle,
+  normalizeReferralCode,
+  resolveAndApplyReferralBonus,
 } = require("../../b4a-cloud/cloud/security_helpers.js");
 
 class FakeParseError extends Error {
@@ -281,5 +284,129 @@ test("resolveMandatoryPixCpf forces account CPF only and blocks non-CPF or third
   assert.throws(
     () => resolveMandatoryPixCpf(FakeParse, userWithoutCpf, "", "CPF"),
     /CPF válido cadastrado/
+  );
+});
+
+test("normalizeInstagramHandle normalizes handles and URLs and rejects invalid values", () => {
+  assert.equal(normalizeInstagramHandle("@o_enigma.oficial"), "@o_enigma.oficial");
+  assert.equal(normalizeInstagramHandle("o_enigma.oficial"), "@o_enigma.oficial");
+  assert.equal(
+    normalizeInstagramHandle("https://www.instagram.com/o.enigma_2026/?igsh=xyz"),
+    "@o.enigma_2026"
+  );
+  assert.equal(normalizeInstagramHandle(""), "");
+  assert.equal(normalizeInstagramHandle("@@@"), "");
+  assert.equal(normalizeInstagramHandle("nome com espaco"), "");
+  assert.equal(normalizeInstagramHandle(".."), "");
+});
+
+test("normalizeReferralCode canonicalizes ENIGMA codes", () => {
+  assert.equal(normalizeReferralCode("abc123"), "ENIGMA-ABC123");
+  assert.equal(normalizeReferralCode("  enigma-xyz987  "), "ENIGMA-XYZ987");
+  assert.equal(normalizeReferralCode(""), "");
+  assert.equal(normalizeReferralCode("a"), "");
+});
+
+test("resolveAndApplyReferralBonus credits referrer + referee and blocks self-referral by CPF", async () => {
+  const savedTx = [];
+  function makeMutableUser(id, initial) {
+    const data = { ...initial };
+    return {
+      id,
+      get: (k) => data[k],
+      set: (k, v) => {
+        data[k] = v;
+      },
+      fetch: async () => {},
+      save: async () => {},
+      _data: data,
+    };
+  }
+
+  const referrer = makeMutableUser("REF123456", {
+    name: "Indicador",
+    cpf: "52998224725",
+    balance: 10,
+    xp: 100,
+    referralsCount: 0,
+    referralCode: "ENIGMA-REF123",
+  });
+  const referee = makeMutableUser("NEW654321", {
+    name: "Convidado",
+    cpf: "39053344705",
+    balance: 0,
+    xp: 0,
+  });
+
+  const MockParse = {
+    Error: FakeParse.Error,
+    ACL: FakeParse.ACL,
+    User: class MockUser {},
+    Object: {
+      extend: () =>
+        class MockTx {
+          constructor() {
+            this._data = {};
+          }
+          set(k, v) {
+            this._data[k] = v;
+          }
+          setACL(a) {
+            this._acl = a;
+          }
+          async save() {
+            savedTx.push(this);
+          }
+        },
+    },
+    Query: class MockQuery {
+      equalTo(_k, val) {
+        this._val = val;
+        return this;
+      }
+      descending() {
+        return this;
+      }
+      limit() {
+        return this;
+      }
+      async first() {
+        return this._val === "ENIGMA-REF123" ? referrer : null;
+      }
+      async find() {
+        return [referrer];
+      }
+    },
+  };
+
+  const res = await resolveAndApplyReferralBonus(MockParse, {
+    newUser: referee,
+    referralCode: "ENIGMA-REF123",
+    strict: false,
+  });
+
+  assert.equal(res.applied, true);
+  assert.equal(res.bonusGranted, 2);
+  assert.equal(referee.get("balance"), 2);
+  assert.equal(referee.get("xp"), 50);
+  assert.equal(referee.get("referredBy"), "REF123456");
+  assert.equal(referrer.get("balance"), 12);
+  assert.equal(referrer.get("xp"), 150);
+  assert.equal(referrer.get("referralsCount"), 1);
+  assert.equal(savedTx.length, 2);
+
+  const sameCpfUser = makeMutableUser("DUP999", {
+    cpf: "529.982.247-25",
+    balance: 0,
+    xp: 0,
+  });
+  await assert.rejects(
+    () =>
+      resolveAndApplyReferralBonus(MockParse, {
+        newUser: sameCpfUser,
+        referralCode: "ENIGMA-REF123",
+        strict: true,
+      }),
+    /indicar a si mesmo/
   );
 });

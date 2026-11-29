@@ -14,6 +14,7 @@ import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
 import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/app_links.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final Map<String, dynamic>? playerData;
@@ -566,7 +567,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'PERFIL DO CAÇADOR',
+                            'PERFIL',
                             style: GoogleFonts.cinzel(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -594,7 +595,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   }
 
                   final name = user.get<String>('name') ?? (user.get<String>('username') ?? 'Explorador');
-                  final email = user.get<String>('email') ?? 'Não cadastrado';
                   final phone = user.get<String>('phone') ?? '';
                   final cpf = user.get<String>('cpf') ?? '';
                   final birthDate = user.get<String>('birthDate') ?? '';
@@ -620,40 +620,19 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     },
                     child: SingleChildScrollView(
                       physics: const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()),
-                      padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 8.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 6.0),
                       child: Column(
                         children: [
-                          // 1. Hero Card do Caçador com Foto, Nível e Barra de XP
                           _buildHunterHeroCard(user, name, league, xp, photoUrl),
-                          const SizedBox(height: 18),
-
-                          // 2. HUD Grid de Estatísticas (Saldo, Caçadas, Vitórias, Patente)
+                          const SizedBox(height: 12),
                           _buildHunterMetricsGrid(balance, eventosJogados, eventosVencidos, xp),
-                          const SizedBox(height: 18),
-
-                          // 2.5 Conquistas & Medalhas Desbloqueáveis (Com explicação ao tocar)
-                          _buildAchievementsGrid(
-                            xp: xp,
-                            eventosJogados: eventosJogados,
-                            eventosVencidos: eventosVencidos,
-                          ),
-                          const SizedBox(height: 18),
-
-                          // 3. Card de Indicação & Convite de Amigos (Viral Loop Gamificado)
+                          const SizedBox(height: 12),
                           _buildReferralCard(user),
-                          const SizedBox(height: 18),
-
-                          // 4. Card de Dados Cadastrais & Segurança (Zero Trust)
-                          _buildAccountSecurityCard(cpf, birthDate, email, phone),
-                          const SizedBox(height: 18),
-
-                          // 4. Configurações de Imersão e Áudio
-                          _buildAudioSettingsCard(),
-                          const SizedBox(height: 22),
-
-                          // 5. Botões de Ação
+                          const SizedBox(height: 12),
+                          _buildAccountSecurityCard(user, cpf, birthDate, phone),
+                          const SizedBox(height: 16),
                           _buildActionButtons(context, ref, user),
-                          const SizedBox(height: 36),
+                          const SizedBox(height: 28),
                         ],
                       ),
                     ),
@@ -691,309 +670,179 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     return Container(
       width: double.infinity,
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(
           color: const Color(0xFF1E3A45),
-          width: 1.5,
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.45),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
-          ),
-        ],
       ),
-      child: Stack(
-        clipBehavior: Clip.none,
+      child: Column(
         children: [
-          // Efeito de iluminação sutil no canto superior
-          Positioned(
-            top: -20,
-            right: -20,
-            child: Container(
-              width: 140,
-              height: 140,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    AppColors.verdeVale.withValues(alpha: 0.15),
-                    Colors.transparent,
-                  ],
-                ),
-              ),
-            ),
-          ),
-
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
-            child: Column(
-              children: [
-                // Avatar com Anel Metálico + Botão de Câmera Sobreposto
-                Center(
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Anel gradiente esmeralda / ouro
-                      Container(
-                        width: 104,
-                        height: 104,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [AppColors.amareloVale, AppColors.verdeVale],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppColors.verdeVale.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              spreadRadius: 2,
-                            ),
-                          ],
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(3.5),
-                          child: ClipOval(
-                            child: Container(
-                              color: const Color(0xFF0C171F),
-                              child: _isUploadingPhoto
-                                  ? const Center(
-                                      child: SizedBox(
-                                        width: 28,
-                                        height: 28,
-                                        child: CircularProgressIndicator(
+          Row(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    width: 68,
+                    height: 68,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        colors: [AppColors.amareloVale, AppColors.verdeVale],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(2.5),
+                      child: ClipOval(
+                        child: Container(
+                          color: const Color(0xFF0C171F),
+                          child: _isUploadingPhoto
+                              ? const Center(
+                                  child: SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      color: AppColors.verdeVale,
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                )
+                              : (photoUrl != null && photoUrl.isNotEmpty
+                                  ? CachedNetworkImage(
+                                      imageUrl: photoUrl,
+                                      fit: BoxFit.cover,
+                                      width: 64,
+                                      height: 64,
+                                      errorWidget: (_, _, _) => const Center(
+                                        child: FaIcon(
+                                          FontAwesomeIcons.solidUser,
+                                          size: 26,
                                           color: AppColors.verdeVale,
-                                          strokeWidth: 2.5,
                                         ),
                                       ),
                                     )
-                                  : (photoUrl != null && photoUrl.isNotEmpty
-                                      ? CachedNetworkImage(
-                                          imageUrl: photoUrl,
-                                          fit: BoxFit.cover,
-                                          width: 96,
-                                          height: 96,
-                                          placeholder: (context, url) => const Center(
-                                            child: SizedBox(
-                                              width: 22,
-                                              height: 22,
-                                              child: CircularProgressIndicator(color: AppColors.verdeVale, strokeWidth: 2),
-                                            ),
-                                          ),
-                                          errorWidget: (context, url, error) => const Center(
-                                            child: FaIcon(FontAwesomeIcons.solidUser, size: 38, color: AppColors.verdeVale),
-                                          ),
-                                        )
-                                      : const Center(
-                                          child: FaIcon(FontAwesomeIcons.solidUser, size: 40, color: AppColors.verdeVale),
-                                        )),
-                            ),
-                          ),
+                                  : const Center(
+                                      child: FaIcon(
+                                        FontAwesomeIcons.solidUser,
+                                        size: 26,
+                                        color: AppColors.verdeVale,
+                                      ),
+                                    )),
                         ),
-                      ),
-
-                      // Botão Flutuante de Câmera para troca imediata de foto
-                      Positioned(
-                        bottom: 0,
-                        right: 0,
-                        child: GestureDetector(
-                          onTap: _isUploadingPhoto ? null : () => _updateProfilePhoto(user),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: AppColors.amareloVale,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: const Color(0xFF131D24), width: 2.5),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withValues(alpha: 0.4),
-                                  blurRadius: 6,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const Center(
-                              child: FaIcon(FontAwesomeIcons.camera, color: Color(0xFF131D24), size: 13),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 14),
-
-                // Nome do Caçador
-                Text(
-                  name,
-                  style: GoogleFonts.cinzel(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: 0.5,
-                  ),
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-
-                // Badge da Liga & Patente
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0C242C),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: const Color(0xFF00A4B4).withValues(alpha: 0.45),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const FaIcon(FontAwesomeIcons.crown, color: Color(0xFF00A4B4), size: 11),
-                          const SizedBox(width: 6),
-                          Text(
-                            'LIGA $league',
-                            style: GoogleFonts.cinzel(
-                              color: const Color(0xFF00A4B4),
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10.5,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ],
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF261D0C),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: AppColors.amareloVale.withValues(alpha: 0.45),
-                          width: 1.2,
+                  ),
+                  Positioned(
+                    bottom: -2,
+                    right: -2,
+                    child: GestureDetector(
+                      onTap: _isUploadingPhoto ? null : () => _updateProfilePhoto(user),
+                      child: Container(
+                        width: 26,
+                        height: 26,
+                        decoration: BoxDecoration(
+                          color: AppColors.amareloVale,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: const Color(0xFF131D24), width: 2),
+                        ),
+                        child: const Center(
+                          child: FaIcon(
+                            FontAwesomeIcons.camera,
+                            color: Color(0xFF131D24),
+                            size: 10,
+                          ),
                         ),
                       ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const FaIcon(FontAwesomeIcons.bolt, color: AppColors.amareloVale, size: 11),
-                          const SizedBox(width: 6),
-                          Text(
-                            'NÍVEL $level',
-                            style: GoogleFonts.cinzel(
-                              color: AppColors.amareloVale,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 10.5,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ],
-                      ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 18),
-
-                // Barra de Progresso de XP
-                Column(
+                  ),
+                ],
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'PROGRESSO DO NÍVEL',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.cinzel(
-                              color: AppColors.cinzaMedio,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '$currentLevelProgressXp / 500 XP',
-                          style: GoogleFonts.orbitron(
-                            color: const Color(0xFFCFD8DC),
-                            fontSize: 11,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 7),
-                    Container(
-                      height: 8,
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0C171F),
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFF1E3A45),
-                          width: 1,
-                        ),
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.cinzel(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
                       ),
-                      child: FractionallySizedBox(
-                        alignment: Alignment.centerLeft,
-                        widthFactor: levelProgressFraction,
-                        child: Container(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
-                            gradient: const LinearGradient(
-                              colors: [Color(0xFF00A4B4), AppColors.amareloVale],
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color(0xFF00A4B4).withValues(alpha: 0.5),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                        ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Liga $league • Nível $level • $xp XP',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GoogleFonts.inter(
+                        color: AppColors.amareloVale,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              IconButton(
+                onPressed: () {
+                  HapticFeedback.lightImpact();
+                  _showEditProfileModal(user);
+                },
+                tooltip: 'Editar dados',
+                icon: const FaIcon(
+                  FontAwesomeIcons.penToSquare,
+                  size: 16,
+                  color: AppColors.cinzaMedio,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: LinearProgressIndicator(
+                    value: levelProgressFraction,
+                    minHeight: 6,
+                    backgroundColor: const Color(0xFF0C171F),
+                    valueColor: const AlwaysStoppedAnimation<Color>(AppColors.verdeVale),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                '$currentLevelProgressXp/500 XP',
+                style: GoogleFonts.orbitron(
+                  color: AppColors.cinzaMedio,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  // =========================================================================
-  // 2.5 GRADE DE CONQUISTAS & MEDALHAS (EXPLICA O QUE FALTA PARA DESBLOQUEAR)
-  // =========================================================================
-  Widget _buildAchievementsGrid({
+  List<({String title, String rule, FaIconData icon, bool unlocked, Color accent})>
+      _buildAchievementList({
     required int xp,
     required int eventosJogados,
     required int eventosVencidos,
   }) {
-    final badges = <({
-      String title,
-      String rule,
-      FaIconData icon,
-      bool unlocked,
-      Color accent,
-    })>[
+    return [
       (
         title: '1ª Caçada',
         rule: 'Entre em 1 expedição (atual: $eventosJogados/1).',
@@ -1037,27 +886,148 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         accent: AppColors.amareloVale,
       ),
     ];
+  }
 
+  void _showAchievementsSheet(
+    List<({String title, String rule, FaIconData icon, bool unlocked, Color accent})> badges,
+  ) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF131D24),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'CONQUISTAS',
+                style: GoogleFonts.cinzel(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 12),
+              ...badges.map(
+                (b) => Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: BoxDecoration(
+                          color: b.unlocked
+                              ? b.accent.withValues(alpha: 0.16)
+                              : Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Center(
+                          child: FaIcon(
+                            b.icon,
+                            size: 15,
+                            color: b.unlocked ? b.accent : Colors.white24,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              b.title,
+                              style: GoogleFonts.inter(
+                                color: b.unlocked ? Colors.white : AppColors.cinzaMedio,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13,
+                              ),
+                            ),
+                            Text(
+                              b.rule,
+                              style: GoogleFonts.inter(
+                                color: AppColors.cinzaMedio,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        b.unlocked ? Icons.check_circle : Icons.lock_outline,
+                        color: b.unlocked ? AppColors.verdeVale : Colors.white24,
+                        size: 18,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHunterMetricsGrid(double balance, int jogados, int vencidos, int xp) {
+    final badges = _buildAchievementList(
+      xp: xp,
+      eventosJogados: jogados,
+      eventosVencidos: vencidos,
+    );
     final unlockedCount = badges.where((b) => b.unlocked).length;
 
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 1,
-        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: const Color(0xFF1E3A45), width: 1),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _buildCompactStat(
+                    'SALDO',
+                    'R\$ ${balance.toStringAsFixed(2).replaceAll('.', ',')}',
+                    AppColors.amareloVale,
+                  ),
+                ),
+                Container(width: 1, height: 28, color: const Color(0xFF1E3A45)),
+                Expanded(
+                  child: _buildCompactStat(
+                    'CAÇADAS',
+                    jogados.toString(),
+                    const Color(0xFF00A4B4),
+                  ),
+                ),
+                Container(width: 1, height: 28, color: const Color(0xFF1E3A45)),
+                Expanded(
+                  child: _buildCompactStat(
+                    'VITÓRIAS',
+                    vencidos.toString(),
+                    AppColors.verdeVale,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: const Color(0xFF1E3A45).withValues(alpha: 0.7)),
+          InkWell(
+            onTap: () => _showAchievementsSheet(badges),
+            borderRadius: const BorderRadius.vertical(bottom: Radius.circular(18)),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              child: Row(
                 children: [
                   const FaIcon(
                     FontAwesomeIcons.trophy,
@@ -1065,247 +1035,57 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     size: 13,
                   ),
                   const SizedBox(width: 8),
-                  Text(
-                    'CONQUISTAS',
-                    style: GoogleFonts.cinzel(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
+                  Expanded(
+                    child: Text(
+                      'Conquistas desbloqueadas: $unlockedCount/${badges.length}',
+                      style: GoogleFonts.inter(
+                        color: Colors.white.withValues(alpha: 0.85),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right,
+                    color: AppColors.cinzaMedio,
+                    size: 18,
                   ),
                 ],
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  '$unlockedCount/${badges.length} • Toque para ver regra',
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.inter(
-                    color: AppColors.cinzaMedio,
-                    fontSize: 10.5,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          GridView.builder(
-            itemCount: badges.length,
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 3,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-              childAspectRatio: 1.05,
             ),
-            itemBuilder: (context, idx) {
-              final b = badges[idx];
-              return GestureDetector(
-                onTap: () {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        b.unlocked
-                            ? '✓ Conquista "${b.title}" desbloqueada! (${b.rule})'
-                            : 'Para desbloquear "${b.title}": ${b.rule}',
-                      ),
-                      backgroundColor:
-                          b.unlocked ? AppColors.verdeVale : const Color(0xFF1E3A45),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: b.unlocked
-                        ? b.accent.withValues(alpha: 0.14)
-                        : const Color(0xFF0F171B),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: b.unlocked
-                          ? b.accent.withValues(alpha: 0.6)
-                          : Colors.white.withValues(alpha: 0.08),
-                      width: 1,
-                    ),
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          FaIcon(
-                            b.icon,
-                            size: 20,
-                            color: b.unlocked ? b.accent : Colors.white24,
-                          ),
-                          if (!b.unlocked)
-                            const Positioned(
-                              right: -6,
-                              bottom: -4,
-                              child: FaIcon(
-                                FontAwesomeIcons.lock,
-                                size: 9,
-                                color: AppColors.cinzaMedio,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        b.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: GoogleFonts.inter(
-                          color: b.unlocked ? Colors.white : AppColors.cinzaMedio,
-                          fontSize: 10.5,
-                          fontWeight:
-                              b.unlocked ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
           ),
         ],
       ),
     );
   }
 
-  // =========================================================================
-  // 2. GRID DE ESTATÍSTICAS (HUD DE EXPLORADOR)
-  // =========================================================================
-  Widget _buildHunterMetricsGrid(double balance, int jogados, int vencidos, int xp) {
+  Widget _buildCompactStat(String label, String value, Color accent) {
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricCard(
-                title: 'SALDO ATUAL',
-                value: 'R\$ ${balance.toStringAsFixed(2).replaceAll('.', ',')}',
-                icon: FontAwesomeIcons.coins,
-                accentColor: const Color(0xFFF3A522),
-                bgTint: const Color(0xFFF3A522).withValues(alpha: 0.12),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildMetricCard(
-                title: 'EXPEDIÇÕES',
-                value: jogados.toString(),
-                icon: FontAwesomeIcons.mapLocationDot,
-                accentColor: const Color(0xFF00A4B4),
-                bgTint: const Color(0xFF00A4B4).withValues(alpha: 0.12),
-              ),
-            ),
-          ],
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.orbitron(
+            color: accent,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+          ),
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _buildMetricCard(
-                title: 'VITÓRIAS',
-                value: vencidos.toString(),
-                icon: FontAwesomeIcons.trophy,
-                accentColor: const Color(0xFFFFB300),
-                bgTint: const Color(0xFFFFB300).withValues(alpha: 0.12),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _buildMetricCard(
-                title: 'EXPERIÊNCIA',
-                value: '$xp XP',
-                icon: FontAwesomeIcons.medal,
-                accentColor: const Color(0xFF4CAF50),
-                bgTint: const Color(0xFF4CAF50).withValues(alpha: 0.12),
-              ),
-            ),
-          ],
+        const SizedBox(height: 3),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: GoogleFonts.inter(
+            color: AppColors.cinzaMedio,
+            fontSize: 10.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 0.4,
+          ),
         ),
       ],
-    );
-  }
-
-  Widget _buildMetricCard({
-    required String title,
-    required String value,
-    required FaIconData icon,
-    required Color accentColor,
-    required Color bgTint,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
-      decoration: BoxDecoration(
-        color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: const Color(0xFF1E3A45),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(7.5),
-                decoration: BoxDecoration(
-                  color: bgTint,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: accentColor.withValues(alpha: 0.35), width: 1),
-                ),
-                child: FaIcon(icon, color: accentColor, size: 14),
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  textAlign: TextAlign.right,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.cinzel(
-                    color: const Color(0xFF91A3AE),
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: GoogleFonts.orbitron(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1313,210 +1093,175 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // CARD DE INDICAÇÃO & CONVITE (VIRAL LOOP GAMIFICADO)
   // =========================================================================
   Widget _buildReferralCard(ParseUser user) {
-    final inviteCode = 'ENIGMA-${user.objectId?.substring(0, 6).toUpperCase() ?? "EXPLORER"}';
+    final inviteCode =
+        user.get<String>('referralCode') ??
+        'ENIGMA-${user.objectId?.substring(0, 6).toUpperCase() ?? "EXPLORER"}';
+    final inviteUrl = AppLinks.playerReferralUrl(inviteCode);
     final hasReferredBy = user.get('referredBy') != null;
+    final referralsCount = user.get<num>('referralsCount')?.toInt() ?? 0;
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.4), width: 1.2),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: AppColors.amareloVale.withValues(alpha: 0.35),
+          width: 1,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              const FaIcon(FontAwesomeIcons.gift, color: AppColors.amareloVale, size: 14),
+              const SizedBox(width: 8),
               Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppColors.amareloVale.withValues(alpha: 0.12),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5)),
-                      ),
-                      child: const FaIcon(FontAwesomeIcons.gift, color: AppColors.amareloVale, size: 15),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        'CONVIDE & GANHE',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.cinzel(
-                          fontSize: 14.5,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                  ],
+                child: Text(
+                  'CONVIDE & GANHE',
+                  style: GoogleFonts.cinzel(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: 0.6,
+                  ),
                 ),
               ),
-              const SizedBox(width: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: AppColors.amareloVale.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.amareloVale.withValues(alpha: 0.5), width: 1),
+                  color: AppColors.amareloVale.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  '+R\$ 2,00 CADA',
+                  referralsCount > 0
+                      ? '$referralsCount ${referralsCount == 1 ? "indicado" : "indicados"}'
+                      : '+R\$ 2,00 CADA',
                   style: GoogleFonts.orbitron(
                     color: AppColors.amareloVale,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Text(
-            'Compartilhe seu código com amigos. Quando eles entrarem no app, vocês dois ganham R\$ 2,00 de saldo e +50 XP de honra!',
+            'Quando um amigo se cadastrar pelo seu link de convite, vocês dois ganham R\$ 2,00 de bônus automaticamente!',
             style: GoogleFonts.inter(
               fontSize: 12,
-              color: Colors.white.withValues(alpha: 0.85),
-              height: 1.4,
+              color: Colors.white.withValues(alpha: 0.8),
+              height: 1.35,
             ),
           ),
-          const SizedBox(height: 14),
-
-          // Caixa do Código com botão de cópia
+          const SizedBox(height: 12),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
               color: const Color(0xFF0C171F),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF1E3A45), width: 1),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF1E3A45)),
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'SEU CÓDIGO EXCLUSIVO',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.orbitron(
-                          fontSize: 8.5,
-                          color: const Color(0xFF91A3AE),
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
                         inviteCode,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.orbitron(
-                          fontSize: 15,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.bold,
                           color: AppColors.amareloVale,
-                          letterSpacing: 1.2,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        inviteUrl,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 10.5,
+                          color: AppColors.cinzaMedio,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                ElevatedButton.icon(
+                TextButton.icon(
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    Clipboard.setData(ClipboardData(text: inviteCode));
+                    Clipboard.setData(ClipboardData(text: inviteUrl));
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
-                        content: Text('Código copiado para a área de transferência!'),
+                        content: Text('Link de indicação copiado!'),
                         backgroundColor: AppColors.verdeVale,
                         behavior: SnackBarBehavior.floating,
                       ),
                     );
                   },
-                  icon: const FaIcon(FontAwesomeIcons.copy, size: 12, color: Colors.black),
+                  icon: const FaIcon(FontAwesomeIcons.copy, size: 12, color: AppColors.amareloVale),
                   label: Text(
                     'COPIAR',
                     style: GoogleFonts.cinzel(
                       fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.black,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.amareloVale,
                     ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.amareloVale,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
             ),
           ),
-
-          const SizedBox(height: 12),
-
-          // Botões: Compartilhar no WhatsApp / Inserir Código de Amigo
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton.icon(
-                  onPressed: () {
-                    HapticFeedback.lightImpact();
-                    final text = '🏆 Venha caçar tesouros reais comigo no app O Enigma! Use meu código $inviteCode e ganhe R\$ 2,00 de saldo inicial: https://dnstecnologia.github.io/oenigma';
-                    SharePlus.instance.share(ShareParams(text: text));
-                  },
-                  icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 14, color: Colors.white),
-                  label: Text(
-                    'CONVIDAR AMIGOS',
-                    style: GoogleFonts.cinzel(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                final text =
+                    'Venha caçar tesouros reais comigo no O Enigma! Cadastre-se pelo meu link e ganhe R\$ 2,00 de bônus inicial: $inviteUrl';
+                SharePlus.instance.share(ShareParams(text: text));
+              },
+              icon: const FaIcon(FontAwesomeIcons.shareNodes, size: 13, color: Colors.white),
+              label: Text(
+                'COMPARTILHAR LINK DE CONVITE',
+                style: GoogleFonts.cinzel(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.verdeVale,
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+          ),
+          if (!hasReferredBy)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Center(
+                child: TextButton(
+                  onPressed: () => _openEnterReferralSheet(user),
+                  child: Text(
+                    'Tenho um código de indicação',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: AppColors.cinzaMedio,
+                      decoration: TextDecoration.underline,
                     ),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF25D366),
-                    padding: const EdgeInsets.symmetric(vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
                 ),
               ),
-              if (!hasReferredBy) ...[
-                const SizedBox(width: 10),
-                OutlinedButton(
-                  onPressed: () => _openEnterReferralSheet(user),
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.verdeVale),
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  ),
-                  child: Text(
-                    'USAR CÓDIGO',
-                    style: GoogleFonts.cinzel(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.verdeVale,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
+            ),
         ],
       ),
     );
@@ -1681,132 +1426,105 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  // =========================================================================
-  // 3. CARTÃO DE DADOS CADASTRAIS & SEGURANÇA (ZERO TRUST)
-  // =========================================================================
-  Widget _buildAccountSecurityCard(String cpf, String birthDate, String email, String phone) {
+  Widget _buildAccountSecurityCard(
+    ParseUser user,
+    String cpf,
+    String birthDate,
+    String phone,
+  ) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: const Color(0xFF1E3A45),
-          width: 1.2,
+          width: 1,
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(7.5),
-                      decoration: BoxDecoration(
-                        color: AppColors.verdeVale.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const FaIcon(FontAwesomeIcons.shieldHalved, color: AppColors.verdeVale, size: 13),
-                    ),
-                    const SizedBox(width: 10),
-                    Flexible(
-                      child: Text(
-                        'DADOS & SEGURANÇA',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.cinzel(
-                          color: Colors.white,
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F3123),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: const Color(0xFF2E7D32).withValues(alpha: 0.6), width: 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.verified, color: Color(0xFF4CAF50), size: 12),
-                    const SizedBox(width: 4),
-                    Text(
-                      'ATIVO',
-                      style: GoogleFonts.cinzel(
-                        color: const Color(0xFF4CAF50),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            'CONTA & PREFERÊNCIAS',
+            style: GoogleFonts.cinzel(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.7,
+            ),
           ),
-          const SizedBox(height: 18),
-
-          // CPF Mascarado
+          const SizedBox(height: 12),
           _buildInfoRow(
             icon: FontAwesomeIcons.fingerprint,
-            label: 'CPF DE ACESSO & PIX',
+            label: 'CPF (Acesso & Pix)',
             value: _formatMaskedCpf(cpf),
             trailingBadge: 'IMUTÁVEL',
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: const Color(0xFF1E3A45).withValues(alpha: 0.6), height: 1),
-          ),
-
-          // Data de Nascimento
+          Divider(height: 18, color: const Color(0xFF1E3A45).withValues(alpha: 0.6)),
           _buildInfoRow(
             icon: FontAwesomeIcons.cakeCandles,
-            label: 'DATA DE NASCIMENTO',
+            label: 'Nascimento',
             value: birthDate.trim().isNotEmpty ? birthDate.trim() : 'Não cadastrada',
             trailingBadge: 'IMUTÁVEL',
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: const Color(0xFF1E3A45).withValues(alpha: 0.6), height: 1),
+          Divider(height: 18, color: const Color(0xFF1E3A45).withValues(alpha: 0.6)),
+          InkWell(
+            onTap: () => _showEditProfileModal(user),
+            borderRadius: BorderRadius.circular(10),
+            child: _buildInfoRow(
+              icon: FontAwesomeIcons.phone,
+              label: 'Celular / WhatsApp',
+              value: _formatPhone(phone),
+              trailingBadge: 'EDITAR',
+            ),
           ),
-
-          // E-mail
-          _buildInfoRow(
-            icon: FontAwesomeIcons.envelope,
-            label: 'IDENTIFICADOR DE CONTA',
-            value: email,
-            canCopy: true,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: Divider(color: const Color(0xFF1E3A45).withValues(alpha: 0.6), height: 1),
-          ),
-
-          // Telefone
-          _buildInfoRow(
-            icon: FontAwesomeIcons.phone,
-            label: 'TELEFONE',
-            value: _formatPhone(phone),
+          Divider(height: 18, color: const Color(0xFF1E3A45).withValues(alpha: 0.6)),
+          Row(
+            children: [
+              FaIcon(
+                SoundService.isMuted
+                    ? FontAwesomeIcons.volumeXmark
+                    : FontAwesomeIcons.volumeHigh,
+                color: AppColors.verdeVale,
+                size: 14,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Som ao encontrar relíquia',
+                      style: GoogleFonts.inter(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      SoundService.isMuted ? 'Silenciado' : 'Ativado',
+                      style: GoogleFonts.inter(
+                        color: AppColors.cinzaMedio,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: !SoundService.isMuted,
+                activeTrackColor: AppColors.verdeVale.withValues(alpha: 0.6),
+                activeThumbColor: AppColors.verdeVale,
+                onChanged: (_) {
+                  HapticFeedback.lightImpact();
+                  setState(() {
+                    SoundService.toggleMute();
+                  });
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -1818,22 +1536,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     required String label,
     required String value,
     String? trailingBadge,
-    bool canCopy = false,
   }) {
     return Row(
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: const Color(0xFF0C171F),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: const Color(0xFF1E3A45), width: 1),
-          ),
-          child: Center(
-            child: FaIcon(icon, color: const Color(0xFF00A4B4), size: 13.5),
-          ),
-        ),
+        FaIcon(icon, color: const Color(0xFF00A4B4), size: 14),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -1841,14 +1547,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             children: [
               Text(
                 label,
-                style: GoogleFonts.cinzel(
-                  color: const Color(0xFF91A3AE),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.6,
+                style: GoogleFonts.inter(
+                  color: AppColors.cinzaMedio,
+                  fontSize: 11,
                 ),
               ),
-              const SizedBox(height: 2),
               Text(
                 value,
                 maxLines: 1,
@@ -1856,7 +1559,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 style: GoogleFonts.inter(
                   color: Colors.white,
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ],
@@ -1867,215 +1570,49 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               trailingBadge,
-              style: GoogleFonts.cinzel(
-                color: const Color(0xFF91A3AE),
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
+              style: GoogleFonts.inter(
+                color: AppColors.cinzaMedio,
+                fontSize: 9.5,
+                fontWeight: FontWeight.w700,
               ),
-            ),
-          ),
-        if (canCopy && value.isNotEmpty && value != 'Não cadastrado')
-          GestureDetector(
-            onTap: () {
-              HapticFeedback.lightImpact();
-              Clipboard.setData(ClipboardData(text: value));
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: const Text('Copiado para a área de transferência!'),
-                  backgroundColor: AppColors.verdeVale,
-                  duration: const Duration(seconds: 2),
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                ),
-              );
-            },
-            child: Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const FaIcon(FontAwesomeIcons.copy, color: AppColors.cinzaMedio, size: 12),
             ),
           ),
       ],
     );
   }
 
-  // =========================================================================
-  // 4. CONFIGURAÇÕES DE ÁUDIO & IMERSÃO
-  // =========================================================================
-  Widget _buildAudioSettingsCard() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: const Color(0xFF1E3A45),
-          width: 1.2,
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Expanded(
-            child: Row(
-              children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: AppColors.verdeVale.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppColors.verdeVale.withValues(alpha: 0.35), width: 1),
-                  ),
-                  child: Center(
-                    child: FaIcon(
-                      SoundService.isMuted ? FontAwesomeIcons.volumeXmark : FontAwesomeIcons.volumeHigh,
-                      color: AppColors.verdeVale,
-                      size: 15,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'SOM DA RELÍQUIA',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.cinzel(
-                          color: Colors.white,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        SoundService.isMuted
-                            ? 'Efeito sonoro silenciado'
-                            : 'Toca ao encontrar uma relíquia',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.inter(
-                          color: const Color(0xFF91A3AE),
-                          fontSize: 11,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 8),
-          Switch(
-            value: !SoundService.isMuted,
-            activeTrackColor: AppColors.verdeVale.withValues(alpha: 0.6),
-            activeThumbColor: AppColors.verdeVale,
-            onChanged: (enabled) {
-              HapticFeedback.lightImpact();
-              setState(() {
-                SoundService.toggleMute();
-              });
-            },
-          ),
-        ],
-      ),
-    );
-  }
-
-  // =========================================================================
-  // 5. BOTÕES DE AÇÃO (EDITAR PERFIL E SAIR DA CONTA)
-  // =========================================================================
   Widget _buildActionButtons(BuildContext context, WidgetRef ref, ParseUser user) {
-    return Column(
-      children: [
-        // Botão Primário: Editar Perfil
-        GestureDetector(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            _showEditProfileModal(user);
-          },
-          child: Container(
-            width: double.infinity,
-            height: 52,
-            decoration: BoxDecoration(
-              gradient: AppColors.gradienteVerdeVale,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: AppColors.verdeVale.withValues(alpha: 0.4),
-                  blurRadius: 16,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const FaIcon(FontAwesomeIcons.penToSquare, size: 14, color: Colors.white),
-                const SizedBox(width: 9),
-                Text(
-                  'EDITAR DADOS PESSOAIS',
-                  style: GoogleFonts.cinzel(
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    fontSize: 12.5,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
-            ),
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: () {
+          HapticFeedback.lightImpact();
+          _confirmSignOut(context, ref);
+        },
+        icon: const FaIcon(
+          FontAwesomeIcons.arrowRightFromBracket,
+          size: 13,
+          color: AppColors.danger,
+        ),
+        label: Text(
+          'SAIR DA CONTA',
+          style: GoogleFonts.cinzel(
+            fontWeight: FontWeight.w800,
+            color: AppColors.danger,
+            fontSize: 12,
+            letterSpacing: 0.8,
           ),
         ),
-        const SizedBox(height: 12),
-
-        // Botão Secundário: Sair da Conta
-        GestureDetector(
-          onTap: () {
-            HapticFeedback.lightImpact();
-            _confirmSignOut(context, ref);
-          },
-          child: Container(
-            width: double.infinity,
-            height: 48,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: AppColors.danger.withValues(alpha: 0.45),
-                width: 1.2,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const FaIcon(FontAwesomeIcons.arrowRightFromBracket, size: 13, color: AppColors.danger),
-                const SizedBox(width: 8),
-                Text(
-                  'SAIR DA CONTA',
-                  style: GoogleFonts.cinzel(
-                    fontWeight: FontWeight.w800,
-                    color: AppColors.danger,
-                    fontSize: 12,
-                    letterSpacing: 0.8,
-                  ),
-                ),
-              ],
-            ),
-          ),
+        style: OutlinedButton.styleFrom(
+          side: BorderSide(color: AppColors.danger.withValues(alpha: 0.45)),
+          padding: const EdgeInsets.symmetric(vertical: 13),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),
-      ],
+      ),
     );
   }
 }

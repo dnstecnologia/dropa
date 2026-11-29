@@ -1,6 +1,7 @@
 // Parse Cloud Code for Back4App - Admin Functions
 const financialService = require('./financial_service.js');
 const aiService = require('./ai_service.js');
+const { normalizeInstagramHandle } = require('./security_helpers.js');
 
 function parseMoney(value) {
   if (value === undefined || value === null) return 0.0;
@@ -313,6 +314,20 @@ Parse.Cloud.define("createOrUpdateEvent", async (request) => {
   const { eventId, data } = request.params;
 
   try {
+    await user.fetch({ useMasterKey: true });
+
+    const rawIg = data && (data.creatorInstagram !== undefined ? data.creatorInstagram : data.instagram);
+    let incomingIg = "";
+    if (rawIg !== undefined && String(rawIg).trim() !== "") {
+      incomingIg = normalizeInstagramHandle(rawIg);
+      if (!incomingIg) {
+        throw new Parse.Error(
+          Parse.Error.VALIDATION_ERROR,
+          "Informe um @ do Instagram válido (ex: @seu_perfil)."
+        );
+      }
+    }
+
     const Event = Parse.Object.extend("Event");
     let event;
 
@@ -335,8 +350,22 @@ Parse.Cloud.define("createOrUpdateEvent", async (request) => {
       event.set("moderationStatus", "approved");
     }
 
+    const profileIg = normalizeInstagramHandle(user.get("creatorInstagram") || user.get("instagram") || "");
+    const existingEventIg = eventId ? normalizeInstagramHandle(event.get("creatorInstagram") || "") : "";
+    const resolvedIg = incomingIg || existingEventIg || profileIg;
+
+    if (!isAdminUser(user, request) && !resolvedIg) {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        "Informe o seu @ do Instagram para criar o primeiro evento."
+      );
+    }
+
     if (data) {
       for (const key in data) {
+        if (key === "creatorInstagram" || key === "instagram") {
+          continue;
+        }
         if (!isAdminUser(user, request) && (key === "creatorId" || key === "ownerId" || key === "tenantId" || key === "moderationStatus")) {
           continue;
         }
@@ -344,9 +373,22 @@ Parse.Cloud.define("createOrUpdateEvent", async (request) => {
       }
     }
 
+    if (resolvedIg) {
+      event.set("creatorInstagram", resolvedIg);
+    }
+
     await event.save(null, { useMasterKey: true });
 
-    return { success: true, eventId: event.id };
+    if (resolvedIg && user.get("creatorInstagram") !== resolvedIg && (incomingIg || !profileIg)) {
+      user.set("creatorInstagram", resolvedIg);
+      await user.save(null, { useMasterKey: true });
+    }
+
+    return {
+      success: true,
+      eventId: event.id,
+      creatorInstagram: resolvedIg || null,
+    };
   } catch (error) {
     if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Error saving event: " + error.message);

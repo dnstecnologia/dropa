@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+import 'package:oenigma/app_cliente/features/home/providers/deep_link_provider.dart';
 import 'package:oenigma/core/utils/identity_validators.dart';
 
 class AuthRepository {
@@ -123,10 +124,13 @@ class AuthRepository {
     required String cpf,
     required String birthDate,
     required String phone,
+    String? referralCode,
   }) async {
     try {
       final cleanCpf = IdentityValidators.normalizeCpf(cpf);
       final normBirth = IdentityValidators.normalizeBirthDate(birthDate);
+      final effectiveReferral =
+          normalizeReferralCode(referralCode) ?? await readPendingReferralCode();
 
       final response = await ParseCloudFunction('registerPlayerAccount')
           .execute(
@@ -135,10 +139,12 @@ class AuthRepository {
               'cpf': cleanCpf,
               'birthDate': normBirth,
               'phone': phone.trim(),
+              'referralCode': ?effectiveReferral,
             },
           );
 
       if (response.success) {
+        await clearPendingReferralCode();
         final token = _extractToken(response.result);
         return await _hydrateSessionFromToken(token);
       }

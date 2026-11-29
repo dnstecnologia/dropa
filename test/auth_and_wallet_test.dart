@@ -5,7 +5,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'package:oenigma/app_cliente/features/auth/screens/login_screen.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/signup_screen.dart';
+import 'package:oenigma/app_cliente/features/home/providers/deep_link_provider.dart';
 import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_withdraw_sheet.dart';
+import 'package:oenigma/core/utils/app_links.dart';
 import 'package:oenigma/core/utils/identity_validators.dart';
 
 void main() {
@@ -92,5 +94,41 @@ void main() {
     expect(find.text('CNPJ'), findsNothing);
     expect(find.text('Chave Aleatória'), findsNothing);
     expect(find.text('SOLICITAR SAQUE PIX CPF'), findsOneWidget);
+  });
+
+  test('AppLinks, DeepLink extraction and IdentityValidators handle promo links, referrals and Instagram', () {
+    final studioUri = Uri.parse('https://dnstecnologia.github.io/oenigma/studio/');
+    expect(
+      AppLinks.playerEventInviteUrl('ev123', currentBase: studioUri, isWeb: true),
+      'https://dnstecnologia.github.io/oenigma/?eventId=ev123',
+    );
+    expect(
+      AppLinks.playerEventInviteUrl('ev123', isWeb: false),
+      'https://dnstecnologia.github.io/oenigma/?eventId=ev123',
+    );
+    expect(
+      AppLinks.playerReferralUrl('ENIGMA-ABC123', currentBase: studioUri, isWeb: true),
+      'https://dnstecnologia.github.io/oenigma/?ref=ENIGMA-ABC123',
+    );
+
+    expect(
+      extractDeepLinkEventId(Uri.parse('https://dnstecnologia.github.io/oenigma/?eventId=ev999')),
+      'ev999',
+    );
+    expect(
+      extractDeepLinkReferralCode(Uri.parse('https://dnstecnologia.github.io/oenigma/?ref=abc123')),
+      'ENIGMA-ABC123',
+    );
+    expect(
+      extractDeepLinkReferralCode(Uri.parse('https://dnstecnologia.github.io/oenigma/#/r/xyz987')),
+      'ENIGMA-XYZ987',
+    );
+
+    expect(
+      IdentityValidators.normalizeInstagramHandle('https://instagram.com/o.enigma_app/'),
+      '@o.enigma_app',
+    );
+    expect(IdentityValidators.validateInstagramField(''), isNotNull);
+    expect(IdentityValidators.validateInstagramField('@o.enigma'), isNull);
   });
 }

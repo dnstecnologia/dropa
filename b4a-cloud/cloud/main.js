@@ -22,6 +22,7 @@ const {
   normalizeAccountScope,
   assertImmutableIdentityFields,
   resolveMandatoryPixCpf,
+  resolveAndApplyReferralBonus,
 } = require('./security_helpers.js');
 
 require('./admin.js');
@@ -150,7 +151,7 @@ Parse.Cloud.beforeSave(Parse.User, async (request) => {
 // Autenticação & Cadastro Seguro (Player: CPF + Data Nasc. | Creator: E-mail + Senha)
 // -----------------------------------------------------------------------------
 Parse.Cloud.define("registerPlayerAccount", async (request) => {
-  const { fullName, cpf, birthDate, phone } = request.params || {};
+  const { fullName, cpf, birthDate, phone, referralCode } = request.params || {};
   const cleanName = String(fullName || "").trim();
   const cleanCpf = normalizeCpf(cpf);
   const normBirth = normalizeBirthDate(birthDate);
@@ -212,12 +213,31 @@ Parse.Cloud.define("registerPlayerAccount", async (request) => {
   }
 
   await user.signUp(null, { useMasterKey: true });
+
+  user.set("referralCode", `ENIGMA-${user.id.substring(0, 6).toUpperCase()}`);
+  await user.save(null, { useMasterKey: true });
+
+  let referralResult = { applied: false, bonusGranted: 0 };
+  if (referralCode && String(referralCode).trim()) {
+    try {
+      referralResult = await resolveAndApplyReferralBonus(Parse, {
+        newUser: user,
+        referralCode,
+        strict: false,
+      });
+    } catch (err) {
+      console.error("[registerPlayerAccount:referral]", err.message || err);
+    }
+  }
+
   const loggedIn = await Parse.User.logIn(cleanCpf, ephemeralSecret);
 
   return {
     success: true,
     userId: user.id,
     sessionToken: loggedIn.getSessionToken(),
+    referralApplied: Boolean(referralResult.applied),
+    referralBonusGranted: referralResult.applied ? referralResult.bonusGranted : 0,
   };
 });
 
@@ -2180,84 +2200,22 @@ function validateRollbackDelta(rawAmount) {
 // SISTEMA DE INDICAÇÃO & CONVITES (Viral Loop Gamificado)
 // -----------------------------------------------------------------------------
 Parse.Cloud.define("applyReferralCode", async (request) => {
-  const { referralCode } = request.params;
+  const { referralCode } = request.params || {};
   const user = request.user;
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Usuário não autenticado.");
   if (!referralCode) throw new Parse.Error(Parse.Error.INVALID_QUERY, "Código de indicação é obrigatório.");
 
   await user.fetch({ useMasterKey: true });
-  if (user.get("referredBy")) {
-    throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Você já utilizou um código de indicação anteriormente.");
-  }
-
-  const cleanCode = String(referralCode).trim().toUpperCase();
-  const normalizedCode = cleanCode.startsWith("ENIGMA-") ? cleanCode : `ENIGMA-${cleanCode}`;
-  const rawId = normalizedCode.replace("ENIGMA-", "");
-
-  let referrer = await new Parse.Query(Parse.User)
-    .equalTo("referralCode", normalizedCode)
-    .first({ useMasterKey: true });
-
-  if (!referrer) {
-    const userQuery = new Parse.Query(Parse.User);
-    userQuery.descending("createdAt");
-    userQuery.limit(1000);
-    const recentUsers = await userQuery.find({ useMasterKey: true });
-    referrer = recentUsers.find(u => u.id.toUpperCase() === rawId || u.id.toUpperCase().startsWith(rawId));
-  }
-
-  if (!referrer) {
-    throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, "Código de indicação não encontrado ou inválido.");
-  }
-
-  if (referrer.id === user.id) {
-    throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Você não pode indicar a si mesmo!");
-  }
-
-  // Persiste código indexado no indicador para próximas consultas O(1)
-  if (!referrer.get("referralCode")) {
-    referrer.set("referralCode", `ENIGMA-${referrer.id.substring(0, 6).toUpperCase()}`);
-  }
-
-  // Bônus de boas-vindas: R$ 2,00 para o novo usuário e R$ 2,00 para quem indicou
-  const bonusAmount = 2.0;
-
-  const currentRefereeBalance = parseMoney(user.get("balance"));
-  user.set("balance", Number((currentRefereeBalance + bonusAmount).toFixed(2)));
-  user.set("referredBy", referrer.id);
-  const refereeXp = user.get("xp") || 0;
-  user.set("xp", refereeXp + 50);
-  await user.save(null, { useMasterKey: true });
-
-  await referrer.fetch({ useMasterKey: true });
-  const currentReferrerBalance = parseMoney(referrer.get("balance"));
-  referrer.set("balance", Number((currentReferrerBalance + bonusAmount).toFixed(2)));
-  const referrerXp = referrer.get("xp") || 0;
-  referrer.set("xp", referrerXp + 50);
-  const referralsCount = referrer.get("referralsCount") || 0;
-  referrer.set("referralsCount", referralsCount + 1);
-  await referrer.save(null, { useMasterKey: true });
-
-  await createPrivateTransaction(Parse, {
-    user,
-    type: "bonus",
-    amount: bonusAmount,
-    description: `Bônus Convite de Amigo (${normalizedCode})`,
-    extra: { referrerId: referrer.id },
-  });
-
-  await createPrivateTransaction(Parse, {
-    user: referrer,
-    type: "bonus",
-    amount: bonusAmount,
-    description: `Bônus por Indicar Amigo (${user.get("name") || "Novo Jogador"})`,
-    extra: { refereeId: user.id },
+  const result = await resolveAndApplyReferralBonus(Parse, {
+    newUser: user,
+    referralCode,
+    strict: true,
   });
 
   return {
     success: true,
-    bonusGranted: bonusAmount,
-    message: `Sucesso! Você e seu amigo ganharam R$ ${bonusAmount.toFixed(2)} de saldo bônus!`
+    bonusGranted: result.bonusGranted,
+    message: `Sucesso! Você e seu amigo ganharam R$ ${result.bonusGranted.toFixed(2)} de saldo bônus!`
   };
 });
 

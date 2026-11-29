@@ -12,11 +12,13 @@ import 'package:oenigma/core/utils/app_colors.dart';
 class HomeBannerCarousel extends StatefulWidget {
   final bool isCompact;
   final double compactHeight;
+  final List<BannerModel>? initialBanners;
 
   const HomeBannerCarousel({
     super.key,
     this.isCompact = true,
     this.compactHeight = 144.0,
+    this.initialBanners,
   });
 
   @override
@@ -34,6 +36,10 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
   }
 
   void _loadBanners() {
+    if (widget.initialBanners != null) {
+      _bannersFuture = Future.value(widget.initialBanners!);
+      return;
+    }
     _bannersFuture = _fetchBanners();
   }
 
@@ -223,41 +229,93 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 4),
                           Text(
                             headline,
-                            maxLines: 2,
+                            maxLines:
+                                (widget.compactHeight < 134 &&
+                                        (banner.buttonText.trim().isNotEmpty ||
+                                            banner.actionUrl.trim().isNotEmpty))
+                                    ? 1
+                                    : 2,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.cinzel(
                               color: Colors.white,
-                              fontSize: 15,
+                              fontSize: 14.5,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.4,
-                              height: 1.15,
+                              height: 1.12,
                             ),
                           ),
                           if (banner.description.trim().isNotEmpty &&
                               banner.title.trim().isNotEmpty) ...[
-                            const SizedBox(height: 3),
+                            const SizedBox(height: 2),
                             Flexible(
                               child: Text(
                                 banner.description.trim(),
-                                maxLines: 2,
+                                maxLines:
+                                    (banner.buttonText.trim().isNotEmpty ||
+                                            banner.actionUrl.trim().isNotEmpty)
+                                        ? (widget.compactHeight >= 142 ? 2 : 1)
+                                        : 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
                                   color: Colors.white.withValues(alpha: 0.84),
-                                  fontSize: 11.5,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w500,
-                                  height: 1.25,
+                                  height: 1.2,
                                 ),
+                              ),
+                            ),
+                          ],
+                          if (!banner.isImageOnly &&
+                              (banner.buttonText.trim().isNotEmpty ||
+                                  banner.actionUrl.trim().isNotEmpty)) ...[
+                            const SizedBox(height: 5),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4.5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.amareloVale,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      banner.buttonText.trim().isNotEmpty
+                                          ? banner.buttonText.trim()
+                                          : 'VER',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.cinzel(
+                                        color: const Color(0xFF0B1115),
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  FaIcon(
+                                    banner.actionUrl.trim().isNotEmpty
+                                        ? FontAwesomeIcons
+                                            .arrowUpRightFromSquare
+                                        : FontAwesomeIcons.arrowRight,
+                                    color: const Color(0xFF0B1115),
+                                    size: 8.5,
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ],
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    if (!banner.isImageOnly && hasImage)
+                    if (!banner.isImageOnly && hasImage) ...[
+                      const SizedBox(width: 10),
                       SizedBox(
                         width: (widget.compactHeight - 36).clamp(72.0, 108.0),
                         height: (widget.compactHeight - 36).clamp(72.0, 108.0),
@@ -268,42 +326,10 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                           fit: BoxFit.contain,
                           errorWidget: (_, _, _) => const SizedBox.shrink(),
                         ),
-                      )
-                    else if (banner.buttonText.trim().isNotEmpty ||
-                        banner.actionUrl.trim().isNotEmpty)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.amareloVale,
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              banner.buttonText.trim().isNotEmpty
-                                  ? banner.buttonText.trim()
-                                  : 'VER',
-                              style: GoogleFonts.cinzel(
-                                color: const Color(0xFF0B1115),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            FaIcon(
-                              banner.actionUrl.trim().isNotEmpty
-                                  ? FontAwesomeIcons.arrowUpRightFromSquare
-                                  : FontAwesomeIcons.arrowRight,
-                              color: const Color(0xFF0B1115),
-                              size: 9,
-                            ),
-                          ],
-                        ),
                       ),
+                    ] else if (bgIconData != null) ...[
+                      const SizedBox(width: 58),
+                    ],
                   ],
                 ),
               ),

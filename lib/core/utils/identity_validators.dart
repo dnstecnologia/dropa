@@ -114,6 +114,35 @@ class IdentityValidators {
     if (digits.length < 10 || digits.length > 11) return 'Telefone inválido';
     return null;
   }
+
+  /// Normaliza um @ do Instagram (aceita `@perfil`, `perfil` ou URL do Instagram).
+  /// Retorna `@perfil` canônico ou string vazia quando inválido/vazio.
+  static String normalizeInstagramHandle(String? value) {
+    if (value == null) return '';
+    var clean = value.trim();
+    clean = clean.replaceAll(
+      RegExp(r'^https?://(www\.)?instagram\.com/', caseSensitive: false),
+      '',
+    );
+    clean = clean.split('?').first.split('/').first.trim();
+    clean = clean.replaceFirst(RegExp(r'^@+'), '').trim();
+    if (clean.isEmpty) return '';
+    if (!RegExp(r'^[A-Za-z0-9._]{2,30}$').hasMatch(clean) ||
+        !RegExp(r'[A-Za-z0-9]').hasMatch(clean)) {
+      return '';
+    }
+    return '@$clean';
+  }
+
+  static String? validateInstagramField(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Informe o @ do Instagram para divulgar seus eventos.';
+    }
+    if (normalizeInstagramHandle(value).isEmpty) {
+      return 'Instagram inválido (ex: @seu_instagram).';
+    }
+    return null;
+  }
 }
 
 class CpfTextInputFormatter extends TextInputFormatter {

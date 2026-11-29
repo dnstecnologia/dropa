@@ -34,6 +34,7 @@ class EventDetailsScreen extends ConsumerStatefulWidget {
 
 class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   late EventModel _currentEvent;
+  late Map<String, dynamic> _playerData;
   Future<Map<String, int>>? _statsFuture;
   bool _isSubscribed = false;
   bool _isAuthenticated = false;
@@ -44,9 +45,10 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   void initState() {
     super.initState();
     _currentEvent = widget.event;
-    _isSubscribed = widget.playerData['events']?[widget.event.id] != null;
+    _playerData = Map<String, dynamic>.from(widget.playerData);
+    _isSubscribed = _playerData['events']?[widget.event.id] != null;
     _isAuthenticated =
-        widget.playerData.isNotEmpty && widget.playerData['name'] != null;
+        _playerData.isNotEmpty && _playerData['name'] != null;
 
     if (widget.event.eventType == 'find_and_win') {
       _statsFuture = _getFindAndWinStats();
@@ -130,7 +132,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             context,
             ref,
             event: _currentEvent,
-            playerData: widget.playerData,
+            playerData: _playerData,
           );
         }
       }
@@ -303,6 +305,15 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
                 if (!mounted) return;
                 setState(() {
                   _isAuthenticated = true;
+                  if (user != null) {
+                    _playerData = {
+                      'id': user.objectId,
+                      'name': user.get<String>('name') ?? user.username ?? 'Explorador',
+                      'balance': user.get('balance') ?? 0,
+                      'xp': user.get('xp') ?? 0,
+                      'events': eventsMap ?? <String, dynamic>{},
+                    };
+                  }
                   if (alreadySub) _isSubscribed = true;
                 });
                 if (alreadySub) {
@@ -433,7 +444,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           context,
           ref,
           event: _currentEvent,
-          playerData: widget.playerData,
+          playerData: _playerData,
         );
       } else {
         Navigator.push(

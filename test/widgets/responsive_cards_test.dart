@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/widgets/tactical_tools_onboarding_banner.dart';
 import 'package:oenigma/app_cliente/features/event/widgets/event_card.dart';
+import 'package:oenigma/app_cliente/features/home/widgets/home_banner_carousel.dart';
+import 'package:oenigma/core/models/banner_model.dart';
 import 'package:oenigma/core/models/event_model.dart';
 
 void main() {
@@ -263,5 +265,48 @@ void main() {
       final bottom = tester.getBottomRight(cardFinder).dy;
       expect(bottom, lessThanOrEqualTo(viewportHeight));
     }
+  });
+
+  testWidgets('HomeBannerCarousel places CTA button below description and clear of background icon without overflow',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 760);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    const banner = BannerModel(
+      id: 'b1',
+      title: 'Prêmio R\$ 2.000,00 no Centro',
+      description: 'Resolva o enigma final e garanta o prêmio na hora.',
+      buttonText: 'PARTICIPAR AGORA',
+      bgIcon: 'trophy',
+      tagText: 'DESTAQUE',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: HomeBannerCarousel(
+              isCompact: true,
+              compactHeight: 124.0,
+              initialBanners: [banner],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final descFinder = find.text('Resolva o enigma final e garanta o prêmio na hora.');
+    final ctaFinder = find.text('PARTICIPAR AGORA');
+    expect(descFinder, findsOneWidget);
+    expect(ctaFinder, findsOneWidget);
+
+    final descRect = tester.getRect(descFinder);
+    final ctaRect = tester.getRect(ctaFinder);
+    expect(ctaRect.top, greaterThanOrEqualTo(descRect.bottom));
+    expect(ctaRect.right, lessThan(290.0));
   });
 }

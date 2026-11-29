@@ -6,6 +6,7 @@ import 'package:oenigma/app_admin_mobile/features/admin/utils/admin_upload_util.
 import 'package:oenigma/app_admin_mobile/features/studio/repositories/creator_repository.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 /// Bottom sheet mobile-first para criar ou editar um Evento no Studio Creator.
@@ -84,6 +85,22 @@ class _CreatorEventEditorSheetState
     _prizeType = (ev?.get<String>('prizeType') ?? 'dinheiro').toLowerCase();
     _difficulty = ev?.get<String>('difficulty') ?? 'Média';
     _status = ev?.get<String>('status') ?? 'draft';
+
+    if (!_isEdit || _creatorIgCtrl.text.trim().isEmpty) {
+      _loadPreferredInstagram();
+    }
+  }
+
+  Future<void> _loadPreferredInstagram() async {
+    final savedIg = await ref
+        .read(creatorRepositoryProvider)
+        .fetchPreferredCreatorInstagram();
+    if (!mounted || savedIg.isEmpty) return;
+    if (_creatorIgCtrl.text.trim().isEmpty) {
+      setState(() {
+        _creatorIgCtrl.text = savedIg;
+      });
+    }
   }
 
   @override
@@ -158,17 +175,6 @@ class _CreatorEventEditorSheetState
     return double.tryParse(cleaned) ?? 0.0;
   }
 
-  String _normalizeInstagram(String raw) {
-    var clean = raw.trim();
-    clean = clean.replaceAll(
-      RegExp(r'^https?://(www\.)?instagram\.com/', caseSensitive: false),
-      '',
-    );
-    clean = clean.split('?').first.split('/').first.trim();
-    clean = clean.replaceFirst(RegExp(r'^@+'), '').trim();
-    return clean.isEmpty ? '' : '@$clean';
-  }
-
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
@@ -177,7 +183,9 @@ class _CreatorEventEditorSheetState
       final repo = ref.read(creatorRepositoryProvider);
       final title = _titleCtrl.text.trim();
       final prizeInput = _prizeCtrl.text.trim();
-      final creatorInstagram = _normalizeInstagram(_creatorIgCtrl.text);
+      final creatorInstagram = IdentityValidators.normalizeInstagramHandle(
+        _creatorIgCtrl.text,
+      );
 
       String prizePoolVal;
       String prizeVal;
@@ -394,10 +402,11 @@ class _CreatorEventEditorSheetState
                     const SizedBox(height: 14),
                     StudioTextField(
                       controller: _creatorIgCtrl,
-                      label: 'Instagram do Criador',
-                      hint: 'Ex: @seu_instagram',
+                      label: 'Instagram do Criador *',
+                      hint: 'Ex: @seu_instagram (salvo p/ próximos eventos)',
                       icon: FontAwesomeIcons.instagram,
                       iconColor: const Color(0xFFF77737),
+                      validator: IdentityValidators.validateInstagramField,
                     ),
                     const SizedBox(height: 14),
                     StudioTextField(
