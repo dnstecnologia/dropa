@@ -12,6 +12,13 @@ const {
   sanitizeEnigmaJson,
   maskLockedHintJson,
   formatApproxDistanceBucket,
+  normalizeCpf,
+  formatCpf,
+  isValidCpf,
+  normalizeBirthDate,
+  normalizeAccountScope,
+  assertImmutableIdentityFields,
+  resolveMandatoryPixCpf,
 } = require("../../b4a-cloud/cloud/security_helpers.js");
 
 class FakeParseError extends Error {
@@ -182,4 +189,97 @@ test("generateClaimToken generates distinct unique tokens", () => {
   const t2 = generateClaimToken("userA");
   assert.notEqual(t1, t2);
   assert.ok(t1.startsWith("userA_"));
+});
+
+test("CPF normalization, formatting and mod-11 validation reject invalid CPFs", () => {
+  assert.equal(normalizeCpf("529.982.247-25"), "52998224725");
+  assert.equal(formatCpf("52998224725"), "529.982.247-25");
+  assert.equal(isValidCpf("529.982.247-25"), true);
+  assert.equal(isValidCpf("111.111.111-11"), false);
+  assert.equal(isValidCpf("52998224726"), false);
+  assert.equal(isValidCpf("12345"), false);
+});
+
+test("normalizeBirthDate validates calendar dates and formats DD/MM/YYYY", () => {
+  assert.equal(normalizeBirthDate("5/3/1995"), "05/03/1995");
+  assert.equal(normalizeBirthDate("1995-03-05"), "05/03/1995");
+  assert.equal(normalizeBirthDate("05031995"), "05/03/1995");
+  assert.equal(normalizeBirthDate("29/02/2000"), "29/02/2000");
+  assert.equal(normalizeBirthDate("29/02/2001"), "");
+  assert.equal(normalizeBirthDate("31/04/1998"), "");
+  assert.equal(normalizeBirthDate("01/01/2099"), "");
+});
+
+test("normalizeAccountScope keeps player, creator and admin separated", () => {
+  assert.equal(normalizeAccountScope("player", false), "player");
+  assert.equal(normalizeAccountScope("creator", false), "creator");
+  assert.equal(normalizeAccountScope("player", true), "admin");
+  assert.equal(normalizeAccountScope("administrador", false), "admin");
+});
+
+test("assertImmutableIdentityFields blocks changing CPF or birthDate after creation", () => {
+  assert.doesNotThrow(() =>
+    assertImmutableIdentityFields(FakeParse, {
+      isNew: false,
+      oldCpf: "529.982.247-25",
+      newCpf: "52998224725",
+      oldBirthDate: "05/03/1995",
+      newBirthDate: "5/3/1995",
+    })
+  );
+
+  assert.throws(
+    () =>
+      assertImmutableIdentityFields(FakeParse, {
+        isNew: false,
+        oldCpf: "52998224725",
+        newCpf: "39053344705",
+        oldBirthDate: "05/03/1995",
+        newBirthDate: "05/03/1995",
+      }),
+    /CPF não pode ser alterado/
+  );
+
+  assert.throws(
+    () =>
+      assertImmutableIdentityFields(FakeParse, {
+        isNew: false,
+        oldCpf: "52998224725",
+        newCpf: "52998224725",
+        oldBirthDate: "05/03/1995",
+        newBirthDate: "06/03/1995",
+      }),
+    /data de nascimento não pode ser alterada/
+  );
+});
+
+test("resolveMandatoryPixCpf forces account CPF only and blocks non-CPF or third-party keys", () => {
+  const validUser = makeFakeObj({
+    role: "player",
+    cpf: "529.982.247-25",
+  });
+
+  assert.deepEqual(resolveMandatoryPixCpf(FakeParse, validUser, null, null), {
+    pixKey: "52998224725",
+    pixKeyType: "CPF",
+  });
+  assert.deepEqual(
+    resolveMandatoryPixCpf(FakeParse, validUser, "529.982.247-25", "CPF"),
+    { pixKey: "52998224725", pixKeyType: "CPF" }
+  );
+
+  assert.throws(
+    () => resolveMandatoryPixCpf(FakeParse, validUser, "user@email.com", "EMAIL"),
+    /exclusivamente utilizando o CPF/
+  );
+  assert.throws(
+    () => resolveMandatoryPixCpf(FakeParse, validUser, "39053344705", "CPF"),
+    /CPF titular da conta/
+  );
+
+  const userWithoutCpf = makeFakeObj({ role: "player", username: "invalid", cpf: "" });
+  assert.throws(
+    () => resolveMandatoryPixCpf(FakeParse, userWithoutCpf, "", "CPF"),
+    /CPF válido cadastrado/
+  );
 });

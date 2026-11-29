@@ -8,7 +8,7 @@ import 'package:oenigma/painel_admin_web/features/auth/screens/admin_auth_wrappe
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await EnvConfig.initializeParse();
+  await EnvConfig.initializeParse(storagePrefix: 'admin_');
   runApp(const ProviderScope(child: AdminApp()));
 }
 

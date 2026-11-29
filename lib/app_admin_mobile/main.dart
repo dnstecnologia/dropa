@@ -10,7 +10,7 @@ import 'package:oenigma/core/utils/app_colors.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR', null);
-  await EnvConfig.initializeParse();
+  await EnvConfig.initializeParse(storagePrefix: 'creator_');
   runApp(const ProviderScope(child: StudioCreatorApp()));
 }
 

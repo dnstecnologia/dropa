@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/app_admin_mobile/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/app_admin_mobile/features/studio/widgets/studio_enigma_ui.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -73,39 +74,12 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     if (error != null) {
       showStudioSnackBar(context, error, isError: true);
     } else {
-      showStudioSnackBar(context, 'Conta de criador criada com sucesso!');
+      showStudioSnackBar(
+        context,
+        'Conta de Criador ativada com sucesso! Acesso isolado via e-mail e senha.',
+      );
       Navigator.of(context).popUntil((route) => route.isFirst);
     }
-  }
-
-  String? _validateCpf(String? value) {
-    if (value == null || value.isEmpty) return 'Campo obrigatório';
-    final cleanCpf = value.replaceAll(RegExp(r'\D'), '');
-    if (cleanCpf.length != 11) return 'CPF incompleto';
-    if (!_isValidCpf(cleanCpf)) return 'CPF inválido';
-    return null;
-  }
-
-  bool _isValidCpf(String cpf) {
-    if (RegExp(r'^(\d)\1*$').hasMatch(cpf)) return false;
-    final digits = cpf.split('').map(int.parse).toList();
-
-    int sum1 = 0;
-    for (int i = 0; i < 9; i++) {
-      sum1 += digits[i] * (10 - i);
-    }
-    final rem1 = sum1 % 11;
-    final d1 = rem1 < 2 ? 0 : 11 - rem1;
-
-    int sum2 = 0;
-    for (int i = 0; i < 9; i++) {
-      sum2 += digits[i] * (11 - i);
-    }
-    sum2 += d1 * 2;
-    final rem2 = sum2 % 11;
-    final d2 = rem2 < 2 ? 0 : 11 - rem2;
-
-    return digits[9] == d1 && digits[10] == d2;
   }
 
   @override
@@ -292,6 +266,25 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             title: 'Dados do Criador',
             icon: FontAwesomeIcons.idCard,
           ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(11),
+            decoration: BoxDecoration(
+              color: AppColors.amareloVale.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.amareloVale.withValues(alpha: 0.35),
+              ),
+            ),
+            child: Text(
+              'Se você já possui conta de Explorador neste CPF, informe a mesma data de nascimento. Seu acesso de Criador permanecerá totalmente separado.',
+              style: GoogleFonts.inter(
+                color: const Color(0xFFD5E1E8),
+                fontSize: 11.2,
+                height: 1.38,
+              ),
+            ),
+          ),
           const SizedBox(height: 16),
           StudioTextField(
             controller: _fullNameController,
@@ -300,32 +293,35 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             icon: FontAwesomeIcons.user,
             textCapitalization: TextCapitalization.words,
             validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+                (v == null || v.trim().length < 3) ? 'Informe o nome completo' : null,
           ),
           const SizedBox(height: 14),
           StudioTextField(
             controller: _cpfController,
-            label: 'CPF',
+            label: 'CPF (Imutável após cadastro)',
             hint: '000.000.000-00',
             icon: FontAwesomeIcons.addressCard,
             useOrbitron: true,
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
-              LengthLimitingTextInputFormatter(11),
+              CpfTextInputFormatter(),
             ],
-            validator: _validateCpf,
+            validator: IdentityValidators.validateCpfField,
           ),
           const SizedBox(height: 14),
           StudioTextField(
             controller: _birthDateController,
-            label: 'Data de Nascimento',
+            label: 'Data de Nascimento (Imutável)',
             hint: 'DD/MM/AAAA',
             icon: FontAwesomeIcons.cakeCandles,
             useOrbitron: true,
-            keyboardType: TextInputType.datetime,
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              BirthDateTextInputFormatter(),
+            ],
+            validator: IdentityValidators.validateBirthDateField,
           ),
           const SizedBox(height: 14),
           StudioTextField(
@@ -335,8 +331,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
             icon: FontAwesomeIcons.phone,
             useOrbitron: true,
             keyboardType: TextInputType.phone,
-            validator: (v) =>
-                (v == null || v.trim().isEmpty) ? 'Campo obrigatório' : null,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              PhoneTextInputFormatter(),
+            ],
+            validator: IdentityValidators.validatePhoneField,
           ),
         ],
       ),

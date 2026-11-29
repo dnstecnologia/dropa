@@ -1,8 +1,8 @@
-import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 import 'dart:async';
+import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 
 class AuthRepository {
-  // We use a StreamController to broadcast auth state changes manually in Parse
   final StreamController<ParseUser?> _authStateController =
       StreamController<ParseUser?>.broadcast();
 
@@ -15,66 +15,134 @@ class AuthRepository {
     _initCurrentUser();
   }
 
+  static bool isPlayerAccount(ParseUser? user) {
+    if (user == null) return false;
+    final isAdmin = user.get<bool>('isAdmin') ?? false;
+    final role = (user.get<String>('role') ?? 'player').toLowerCase();
+    return !isAdmin && role == 'player';
+  }
+
   Future<void> _initCurrentUser() async {
-    final user = await ParseUser.currentUser() as ParseUser?;
-    if (user != null) {
-      final response = await ParseUser.getCurrentUserFromServer(
-        user.sessionToken!,
-      );
-      if (response?.success ?? false) {
-        _currentUser = response!.result;
+    try {
+      final user = await ParseUser.currentUser() as ParseUser?;
+      if (user != null && user.sessionToken != null && isPlayerAccount(user)) {
+        final response = await ParseUser.getCurrentUserFromServer(
+          user.sessionToken!,
+        );
+        if ((response?.success ?? false) && response?.result is ParseUser) {
+          final fresh = response!.result as ParseUser;
+          _currentUser = isPlayerAccount(fresh) ? fresh : null;
+        } else {
+          _currentUser = null;
+        }
       } else {
+        if (user != null && !isPlayerAccount(user)) {
+          await ParseCoreData().getStore().remove('ParseStoreUser');
+        }
         _currentUser = null;
       }
+    } catch (_) {
+      _currentUser = null;
     }
     _authStateController.add(_currentUser);
   }
 
   Future<ParseUser?> reloadUser() async {
     final user = await ParseUser.currentUser() as ParseUser?;
-    if (user != null && user.sessionToken != null) {
+    if (user != null && user.sessionToken != null && isPlayerAccount(user)) {
       final response = await ParseUser.getCurrentUserFromServer(
         user.sessionToken!,
       );
-      if (response?.success ?? false) {
-        _currentUser = response!.result as ParseUser?;
-        _authStateController.add(_currentUser);
-        return _currentUser;
+      if ((response?.success ?? false) && response?.result is ParseUser) {
+        final fresh = response!.result as ParseUser;
+        if (isPlayerAccount(fresh)) {
+          _currentUser = fresh;
+          _authStateController.add(_currentUser);
+          return _currentUser;
+        }
       }
     }
     return _currentUser;
   }
 
-  Future<String?> signInWithCpfAndPassword(
-    String cpf,
-    String password,
-  ) async {
-    try {
-      final user = ParseUser(cpf.trim(), password.trim(), null);
-      final response = await user.login();
-      if (response.success) {
-        _currentUser = response.result;
-        _authStateController.add(_currentUser);
-        return null;
-      } else {
-        return response.error?.message ?? "Ocorreu um erro desconhecido.";
+  Future<String?> _hydrateSessionFromToken(String? sessionToken) async {
+    if (sessionToken == null || sessionToken.trim().isEmpty) {
+      return 'Sessão inválida retornada pelo servidor.';
+    }
+    final meResponse = await ParseUser.getCurrentUserFromServer(sessionToken);
+    if ((meResponse?.success ?? false) && meResponse?.result is ParseUser) {
+      final loggedUser = meResponse!.result as ParseUser;
+      if (!isPlayerAccount(loggedUser)) {
+        await ParseCoreData().getStore().remove('ParseStoreUser');
+        _currentUser = null;
+        _authStateController.add(null);
+        return 'Esta conta pertence a Criador/Admin e não pode acessar como Explorador.';
       }
+      _currentUser = loggedUser;
+      _authStateController.add(_currentUser);
+      return null;
+    }
+    return meResponse?.error?.message ?? 'Não foi possível validar a sessão.';
+  }
+
+  String? _extractToken(dynamic result) {
+    if (result is Map) {
+      return result['sessionToken']?.toString();
+    }
+    return null;
+  }
+
+  Future<String?> signInWithCpfAndBirthDate({
+    required String cpf,
+    required String birthDate,
+  }) async {
+    try {
+      final cleanCpf = IdentityValidators.normalizeCpf(cpf);
+      final normBirth = IdentityValidators.normalizeBirthDate(birthDate);
+
+      final response = await ParseCloudFunction('loginWithCpfAndBirthDate')
+          .execute(
+            parameters: {
+              'cpf': cleanCpf,
+              'birthDate': normBirth,
+            },
+          );
+
+      if (response.success) {
+        final token = _extractToken(response.result);
+        return await _hydrateSessionFromToken(token);
+      }
+      return response.error?.message ?? 'CPF ou data de nascimento inválidos.';
     } catch (e) {
       return e.toString();
     }
   }
 
-  Future<String?> resetPassword(String cpf) async {
+  Future<String?> signUpPlayer({
+    required String fullName,
+    required String cpf,
+    required String birthDate,
+    required String phone,
+  }) async {
     try {
-      final cleanCpf = cpf.trim();
-      final dummyEmail = '$cleanCpf@enigmacity.app';
-      final ParseUser user = ParseUser(null, null, dummyEmail);
-      final response = await user.requestPasswordReset();
+      final cleanCpf = IdentityValidators.normalizeCpf(cpf);
+      final normBirth = IdentityValidators.normalizeBirthDate(birthDate);
+
+      final response = await ParseCloudFunction('registerPlayerAccount')
+          .execute(
+            parameters: {
+              'fullName': fullName.trim(),
+              'cpf': cleanCpf,
+              'birthDate': normBirth,
+              'phone': phone.trim(),
+            },
+          );
+
       if (response.success) {
-        return null;
-      } else {
-        return response.error?.message ?? "Ocorreu um erro desconhecido.";
+        final token = _extractToken(response.result);
+        return await _hydrateSessionFromToken(token);
       }
+      return response.error?.message ?? 'Não foi possível concluir o cadastro.';
     } catch (e) {
       return e.toString();
     }
@@ -98,67 +166,10 @@ class AuthRepository {
           return null;
         } else {
           await loggedUser.logout();
-          return "Acesso negado. Esta conta não possui privilégios de administrador.";
+          return 'Acesso negado. Esta conta não possui privilégios de administrador.';
         }
       } else {
-        return response.error?.message ?? "Ocorreu um erro desconhecido.";
-      }
-    } catch (e) {
-      return e.toString();
-    }
-  }
-
-  Future<String?> signUpWithCpfAndPassword({
-    required String password,
-    required String fullName,
-    required String cpf,
-    required String birthDate,
-    required String phone,
-  }) async {
-    try {
-      final cleanCpf = cpf.trim();
-
-      // Check if user with this CPF already exists
-      final query = QueryBuilder<ParseUser>(ParseUser.forQuery())
-        ..whereEqualTo('username', cleanCpf);
-      final queryResponse = await query.query();
-
-      if (queryResponse.success && queryResponse.results != null && queryResponse.results!.isNotEmpty) {
-        return 'Este CPF já está cadastrado.';
-      }
-
-      // Username is the clean CPF without special characters
-      // Parse requires an email if allowWithoutEmail is false, so we provide a dummy email.
-      final dummyEmail = '$cleanCpf@enigmacity.com';
-      final user = ParseUser(cleanCpf, password.trim(), dummyEmail);
-      user.set('name', fullName);
-      user.set('cpf', cleanCpf);
-      user.set('birthDate', birthDate);
-      user.set('phone', phone);
-      user.set('balance', 0);
-      user.set('role', 'player');
-
-      final response = await user.signUp();
-      if (response.success) {
-        _currentUser = response.result;
-        _authStateController.add(_currentUser);
-        return null;
-      } else {
-        return response.error?.message ?? "Ocorreu um erro desconhecido.";
-      }
-    } catch (e) {
-      return e.toString();
-    }
-  }
-
-  Future<String?> sendPasswordResetEmail(String email) async {
-    try {
-      final ParseUser user = ParseUser(null, null, email.trim());
-      final response = await user.requestPasswordReset();
-      if (response.success) {
-        return null;
-      } else {
-        return response.error?.message ?? "Ocorreu um erro desconhecido.";
+        return response.error?.message ?? 'Ocorreu um erro desconhecido.';
       }
     } catch (e) {
       return e.toString();
@@ -166,12 +177,14 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    final user = await ParseUser.currentUser() as ParseUser?;
-    if (user != null) {
-      await user.logout();
-    } else if (_currentUser != null) {
-      await _currentUser!.logout();
-    }
+    try {
+      final user = await ParseUser.currentUser() as ParseUser?;
+      if (user != null) {
+        await user.logout();
+      } else if (_currentUser != null) {
+        await _currentUser!.logout();
+      }
+    } catch (_) {}
     _currentUser = null;
     _authStateController.add(null);
   }

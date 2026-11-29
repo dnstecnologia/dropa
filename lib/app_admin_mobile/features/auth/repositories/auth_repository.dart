@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 
 class AuthRepository {
   final StreamController<ParseUser?> _authStateController =
@@ -22,16 +23,26 @@ class AuthRepository {
   }
 
   Future<void> _initCurrentUser() async {
-    final user = await ParseUser.currentUser() as ParseUser?;
-    if (user != null && user.sessionToken != null) {
-      final response = await ParseUser.getCurrentUserFromServer(
-        user.sessionToken!,
-      );
-      if (response?.success ?? false) {
-        _currentUser = response!.result as ParseUser?;
+    try {
+      final user = await ParseUser.currentUser() as ParseUser?;
+      if (user != null && user.sessionToken != null && isCreatorOrAdmin(user)) {
+        final response = await ParseUser.getCurrentUserFromServer(
+          user.sessionToken!,
+        );
+        if ((response?.success ?? false) && response?.result is ParseUser) {
+          final fresh = response!.result as ParseUser;
+          _currentUser = isCreatorOrAdmin(fresh) ? fresh : null;
+        } else {
+          _currentUser = null;
+        }
       } else {
+        if (user != null && !isCreatorOrAdmin(user)) {
+          await ParseCoreData().getStore().remove('ParseStoreUser');
+        }
         _currentUser = null;
       }
+    } catch (_) {
+      _currentUser = null;
     }
     _authStateController.add(_currentUser);
   }
@@ -41,7 +52,8 @@ class AuthRepository {
     String password,
   ) async {
     try {
-      final user = ParseUser(email.trim(), password.trim(), email.trim());
+      final cleanEmail = email.trim().toLowerCase();
+      final user = ParseUser(cleanEmail, password.trim(), cleanEmail);
       final response = await user.login();
       if (response.success) {
         final ParseUser loggedUser = response.result;
@@ -51,7 +63,7 @@ class AuthRepository {
           return null;
         } else {
           await loggedUser.logout();
-          return 'Acesso negado. Esta conta não possui permissão de Criador.';
+          return 'Acesso negado. Esta conta é apenas de Explorador (Player). Crie seu acesso separado de Criador.';
         }
       } else {
         return response.error?.message ?? 'Falha ao autenticar usuário.';
@@ -70,19 +82,37 @@ class AuthRepository {
     required String phone,
   }) async {
     try {
-      final user = ParseUser(email.trim(), password.trim(), email.trim());
-      user.set('name', fullName);
-      user.set('cpf', cpf);
-      user.set('birthDate', birthDate);
-      user.set('phone', phone);
-      user.set('balance', 0);
-      user.set('role', 'creator');
+      final cleanCpf = IdentityValidators.normalizeCpf(cpf);
+      final normBirth = IdentityValidators.normalizeBirthDate(birthDate);
 
-      final response = await user.signUp();
-      if (response.success) {
-        _currentUser = response.result;
-        _authStateController.add(_currentUser);
-        return null;
+      final response = await ParseCloudFunction('registerCreatorAccount')
+          .execute(
+            parameters: {
+              'email': email.trim().toLowerCase(),
+              'password': password.trim(),
+              'fullName': fullName.trim(),
+              'cpf': cleanCpf,
+              'birthDate': normBirth,
+              'phone': phone.trim(),
+            },
+          );
+
+      if (response.success && response.result is Map) {
+        final sessionToken = response.result['sessionToken']?.toString();
+        if (sessionToken == null || sessionToken.isEmpty) {
+          return 'Falha ao iniciar sessão de Criador.';
+        }
+        final me = await ParseUser.getCurrentUserFromServer(sessionToken);
+        if ((me?.success ?? false) && me?.result is ParseUser) {
+          final creator = me!.result as ParseUser;
+          if (!isCreatorOrAdmin(creator)) {
+            return 'A conta criada não recebeu permissão de Criador.';
+          }
+          _currentUser = creator;
+          _authStateController.add(_currentUser);
+          return null;
+        }
+        return me?.error?.message ?? 'Erro ao carregar perfil de Criador.';
       } else {
         return response.error?.message ?? 'Ocorreu um erro desconhecido.';
       }
@@ -93,7 +123,7 @@ class AuthRepository {
 
   Future<String?> sendPasswordResetEmail(String email) async {
     try {
-      final ParseUser user = ParseUser(null, null, email.trim());
+      final ParseUser user = ParseUser(null, null, email.trim().toLowerCase());
       final response = await user.requestPasswordReset();
       if (response.success) {
         return null;
@@ -106,12 +136,14 @@ class AuthRepository {
   }
 
   Future<void> signOut() async {
-    final user = await ParseUser.currentUser() as ParseUser?;
-    if (user != null) {
-      await user.logout();
-    } else if (_currentUser != null) {
-      await _currentUser!.logout();
-    }
+    try {
+      final user = await ParseUser.currentUser() as ParseUser?;
+      if (user != null) {
+        await user.logout();
+      } else if (_currentUser != null) {
+        await _currentUser!.logout();
+      }
+    } catch (_) {}
     _currentUser = null;
     _authStateController.add(null);
   }

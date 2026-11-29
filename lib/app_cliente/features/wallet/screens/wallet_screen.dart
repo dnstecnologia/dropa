@@ -76,6 +76,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       isScrollControlled: true,
       builder: (context) => WalletWithdrawSheet(
         currentBalance: balance,
+        userCpf: user.get<String>('cpf'),
       ),
     );
 

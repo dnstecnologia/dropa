@@ -15,7 +15,7 @@ import 'package:oenigma/core/widgets/app_background.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('pt_BR', null);
-  await EnvConfig.initializeParse();
+  await EnvConfig.initializeParse(storagePrefix: 'player_');
 
   await PushNotificationService().initialize();
 

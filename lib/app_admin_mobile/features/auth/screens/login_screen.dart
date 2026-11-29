@@ -158,6 +158,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             height: 1.45,
           ),
         ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: AppColors.amareloVale.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: AppColors.amareloVale.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Text(
+            'ACESSO ISOLADO • E-MAIL E SENHA DO CRIADOR',
+            textAlign: TextAlign.center,
+            style: GoogleFonts.cinzel(
+              color: AppColors.amareloVale,
+              fontSize: 9.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+            ),
+          ),
+        ),
       ],
     );
   }

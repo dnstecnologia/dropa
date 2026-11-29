@@ -232,7 +232,37 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     enabled: !isSaving,
                     keyboardType: TextInputType.phone,
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF0B1115),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: const Color(0xFF1E3A45),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        const FaIcon(
+                          FontAwesomeIcons.lock,
+                          color: AppColors.amareloVale,
+                          size: 12,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'CPF e Data de Nascimento são bloqueados após o cadastro por segurança.',
+                            style: GoogleFonts.inter(
+                              color: AppColors.cinzaMedio,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Botão: Salvar Dados
                   Container(
@@ -567,6 +597,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   final email = user.get<String>('email') ?? 'Não cadastrado';
                   final phone = user.get<String>('phone') ?? '';
                   final cpf = user.get<String>('cpf') ?? '';
+                  final birthDate = user.get<String>('birthDate') ?? '';
                   final xp = user.get<num>('xp')?.toInt() ?? 0;
                   final league = (user.get<String>('league') ?? 'Bronze').toUpperCase();
                   final photoUrl = user.get<String>('photoURL');
@@ -613,7 +644,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           const SizedBox(height: 18),
 
                           // 4. Card de Dados Cadastrais & Segurança (Zero Trust)
-                          _buildAccountSecurityCard(cpf, email, phone),
+                          _buildAccountSecurityCard(cpf, birthDate, email, phone),
                           const SizedBox(height: 18),
 
                           // 4. Configurações de Imersão e Áudio
@@ -1653,7 +1684,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   // =========================================================================
   // 3. CARTÃO DE DADOS CADASTRAIS & SEGURANÇA (ZERO TRUST)
   // =========================================================================
-  Widget _buildAccountSecurityCard(String cpf, String email, String phone) {
+  Widget _buildAccountSecurityCard(String cpf, String birthDate, String email, String phone) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(20),
@@ -1738,9 +1769,21 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           // CPF Mascarado
           _buildInfoRow(
             icon: FontAwesomeIcons.fingerprint,
-            label: 'CPF DE ACESSO',
+            label: 'CPF DE ACESSO & PIX',
             value: _formatMaskedCpf(cpf),
-            trailingBadge: 'PROTEGIDO',
+            trailingBadge: 'IMUTÁVEL',
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Divider(color: const Color(0xFF1E3A45).withValues(alpha: 0.6), height: 1),
+          ),
+
+          // Data de Nascimento
+          _buildInfoRow(
+            icon: FontAwesomeIcons.cakeCandles,
+            label: 'DATA DE NASCIMENTO',
+            value: birthDate.trim().isNotEmpty ? birthDate.trim() : 'Não cadastrada',
+            trailingBadge: 'IMUTÁVEL',
           ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1750,7 +1793,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           // E-mail
           _buildInfoRow(
             icon: FontAwesomeIcons.envelope,
-            label: 'E-MAIL',
+            label: 'IDENTIFICADOR DE CONTA',
             value: email,
             canCopy: true,
           ),

@@ -223,6 +223,177 @@ function formatApproxDistanceBucket(distanceKm) {
   };
 }
 
+/**
+ * Strips non-digits from CPF.
+ */
+function normalizeCpf(value) {
+  if (value === undefined || value === null) return "";
+  return String(value).replace(/\D/g, "");
+}
+
+/**
+ * Formats an 11-digit CPF as 000.000.000-00.
+ */
+function formatCpf(value) {
+  const clean = normalizeCpf(value);
+  if (clean.length !== 11) return clean;
+  return `${clean.slice(0, 3)}.${clean.slice(3, 6)}.${clean.slice(6, 9)}-${clean.slice(9, 11)}`;
+}
+
+/**
+ * Validates Brazilian CPF digits (length 11, not all repeated digits, valid mod-11 check digits).
+ */
+function isValidCpf(value) {
+  const clean = normalizeCpf(value);
+  if (clean.length !== 11) return false;
+  if (/^(\d)\1{10}$/.test(clean)) return false;
+
+  const digits = clean.split("").map((d) => parseInt(d, 10));
+  let sum = 0;
+  for (let i = 0; i < 9; i++) sum += digits[i] * (10 - i);
+  let d1 = (sum * 10) % 11;
+  if (d1 === 10) d1 = 0;
+  if (d1 !== digits[9]) return false;
+
+  sum = 0;
+  for (let i = 0; i < 10; i++) sum += digits[i] * (11 - i);
+  let d2 = (sum * 10) % 11;
+  if (d2 === 10) d2 = 0;
+  return d2 === digits[10];
+}
+
+/**
+ * Normalizes a Brazilian birth date string or Date to canonical DD/MM/YYYY if valid calendar date, else "".
+ */
+function normalizeBirthDate(value) {
+  if (value === undefined || value === null) return "";
+  let day;
+  let month;
+  let year;
+
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    day = value.getUTCDate();
+    month = value.getUTCMonth() + 1;
+    year = value.getUTCFullYear();
+  } else {
+    const raw = String(value).trim();
+    if (!raw) return "";
+    let match = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (match) {
+      day = parseInt(match[1], 10);
+      month = parseInt(match[2], 10);
+      year = parseInt(match[3], 10);
+    } else {
+      match = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        year = parseInt(match[1], 10);
+        month = parseInt(match[2], 10);
+        day = parseInt(match[3], 10);
+      } else {
+        const digits = raw.replace(/\D/g, "");
+        if (digits.length === 8) {
+          day = parseInt(digits.slice(0, 2), 10);
+          month = parseInt(digits.slice(2, 4), 10);
+          year = parseInt(digits.slice(4, 8), 10);
+        } else {
+          return "";
+        }
+      }
+    }
+  }
+
+  const currentYear = new Date().getUTCFullYear();
+  if (year < 1900 || year > currentYear || month < 1 || month > 12 || day < 1 || day > 31) {
+    return "";
+  }
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() !== month - 1 ||
+    dt.getUTCDate() !== day
+  ) {
+    return "";
+  }
+  return `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}/${year}`;
+}
+
+/**
+ * Normalizes account privilege scope into 'admin', 'creator', or 'player'.
+ */
+function normalizeAccountScope(role, isAdmin) {
+  const cleanRole = String(role || "").trim().toLowerCase();
+  if (isAdmin === true || cleanRole === "admin" || cleanRole === "administrador") {
+    return "admin";
+  }
+  if (cleanRole === "creator") {
+    return "creator";
+  }
+  return "player";
+}
+
+/**
+ * Enforces immutability of CPF and Birth Date once set on an existing account.
+ */
+function assertImmutableIdentityFields(ParseLib, { isNew, oldCpf, newCpf, oldBirthDate, newBirthDate }) {
+  if (isNew) return;
+  const cleanOldCpf = normalizeCpf(oldCpf);
+  const cleanNewCpf = normalizeCpf(newCpf);
+  if (cleanOldCpf && cleanNewCpf !== cleanOldCpf) {
+    throw new ParseLib.Error(
+      ParseLib.Error.OPERATION_FORBIDDEN,
+      "O CPF não pode ser alterado após a criação da conta."
+    );
+  }
+  const normOldBirth = normalizeBirthDate(oldBirthDate);
+  const normNewBirth = normalizeBirthDate(newBirthDate);
+  if (normOldBirth && normNewBirth !== normOldBirth) {
+    throw new ParseLib.Error(
+      ParseLib.Error.OPERATION_FORBIDDEN,
+      "A data de nascimento não pode ser alterada após a criação da conta."
+    );
+  }
+}
+
+/**
+ * Resolves and enforces mandatory Pix withdrawal solely via the account's registered CPF.
+ */
+function resolveMandatoryPixCpf(ParseLib, user, requestedPixKey, requestedPixType) {
+  const scope = normalizeAccountScope(user.get("role"), user.get("isAdmin"));
+  let registeredCpf = normalizeCpf(user.get("cpf"));
+  if (!registeredCpf && scope === "player") {
+    const usernameDigits = normalizeCpf(user.get("username"));
+    if (isValidCpf(usernameDigits)) {
+      registeredCpf = usernameDigits;
+    }
+  }
+  if (!isValidCpf(registeredCpf)) {
+    throw new ParseLib.Error(
+      ParseLib.Error.VALIDATION_ERROR,
+      "Sua conta precisa ter um CPF válido cadastrado para realizar saques via Pix."
+    );
+  }
+
+  if (requestedPixType !== undefined && requestedPixType !== null && String(requestedPixType).trim() !== "") {
+    if (String(requestedPixType).trim().toUpperCase() !== "CPF") {
+      throw new ParseLib.Error(
+        ParseLib.Error.VALIDATION_ERROR,
+        "Saques via Pix são permitidos exclusivamente utilizando o CPF cadastrado na conta."
+      );
+    }
+  }
+
+  if (requestedPixKey !== undefined && requestedPixKey !== null && String(requestedPixKey).trim() !== "") {
+    if (normalizeCpf(requestedPixKey) !== registeredCpf) {
+      throw new ParseLib.Error(
+        ParseLib.Error.VALIDATION_ERROR,
+        "A chave Pix informada deve ser obrigatoriamente o CPF titular da conta."
+      );
+    }
+  }
+
+  return { pixKey: registeredCpf, pixKeyType: "CPF" };
+}
+
 module.exports = {
   parseMoney,
   normalizeAnswer,
@@ -236,4 +407,11 @@ module.exports = {
   sanitizeEnigmaObject,
   maskLockedHintJson,
   formatApproxDistanceBucket,
+  normalizeCpf,
+  formatCpf,
+  isValidCpf,
+  normalizeBirthDate,
+  normalizeAccountScope,
+  assertImmutableIdentityFields,
+  resolveMandatoryPixCpf,
 };

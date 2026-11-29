@@ -1,5 +1,6 @@
 // Parse Cloud Code for Back4App
 // Write your cloud functions here.
+const crypto = require('crypto');
 const financialService = require('./financial_service.js');
 const {
   parseMoney,
@@ -14,9 +15,387 @@ const {
   sanitizeEnigmaObject,
   maskLockedHintJson,
   formatApproxDistanceBucket,
+  normalizeCpf,
+  formatCpf,
+  isValidCpf,
+  normalizeBirthDate,
+  normalizeAccountScope,
+  assertImmutableIdentityFields,
+  resolveMandatoryPixCpf,
 } = require('./security_helpers.js');
 
 require('./admin.js');
+
+async function findUsersByCpf(cleanCpf) {
+  if (!cleanCpf) return [];
+  const formatted = formatCpf(cleanCpf);
+  const qCpf = new Parse.Query(Parse.User);
+  qCpf.containedIn("cpf", [cleanCpf, formatted]);
+  const qUsername = new Parse.Query(Parse.User);
+  qUsername.equalTo("username", cleanCpf);
+  const query = Parse.Query.or(qCpf, qUsername);
+  query.limit(20);
+  return await query.find({ useMasterKey: true });
+}
+
+// -----------------------------------------------------------------------------
+// Trigger de Segurança e Imutabilidade de Identidade (_User)
+// -----------------------------------------------------------------------------
+Parse.Cloud.beforeSave(Parse.User, async (request) => {
+  const user = request.object;
+  const original = request.original;
+  const isNew = user.isNew() || !original;
+
+  const newScope = normalizeAccountScope(user.get("role"), user.get("isAdmin"));
+
+  if (!request.master) {
+    if (isNew) {
+      if (newScope === "admin") {
+        throw new Parse.Error(
+          Parse.Error.OPERATION_FORBIDDEN,
+          "Criação direta de contas administrativas não é permitida."
+        );
+      }
+      user.set("isAdmin", false);
+      user.set("balance", 0);
+      user.set("xp", 0);
+    } else {
+      const oldScope = normalizeAccountScope(original.get("role"), original.get("isAdmin"));
+      if (newScope !== oldScope || Boolean(user.get("isAdmin")) !== Boolean(original.get("isAdmin"))) {
+        throw new Parse.Error(
+          Parse.Error.OPERATION_FORBIDDEN,
+          "Alteração de perfil ou permissões da conta não é permitida."
+        );
+      }
+      const protectedNumericFields = ["balance", "xp"];
+      for (const field of protectedNumericFields) {
+        if (user.dirty(field) && parseMoney(user.get(field)) !== parseMoney(original.get(field))) {
+          throw new Parse.Error(
+            Parse.Error.OPERATION_FORBIDDEN,
+            "Saldo e pontuação só podem ser alterados pelo servidor."
+          );
+        }
+      }
+      const protectedFields = ["events", "winnerEvents", "isBanned", "tenantStatus", "referredBy", "loginFailedAttempts", "loginLockedUntil"];
+      for (const field of protectedFields) {
+        if (user.dirty(field)) {
+          user.set(field, original.get(field));
+        }
+      }
+    }
+  }
+
+  assertImmutableIdentityFields(Parse, {
+    isNew,
+    oldCpf: original ? original.get("cpf") : null,
+    newCpf: user.get("cpf"),
+    oldBirthDate: original ? original.get("birthDate") : null,
+    newBirthDate: user.get("birthDate"),
+  });
+
+  const cleanCpf = normalizeCpf(user.get("cpf"));
+  const normBirth = normalizeBirthDate(user.get("birthDate"));
+  const oldCleanCpf = original ? normalizeCpf(original.get("cpf")) : "";
+  const oldNormBirth = original ? normalizeBirthDate(original.get("birthDate")) : "";
+
+  if (cleanCpf || user.dirty("cpf")) {
+    if (cleanCpf && !isValidCpf(cleanCpf)) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "CPF inválido.");
+    }
+    if (cleanCpf) user.set("cpf", cleanCpf);
+  }
+
+  if (user.get("birthDate") || user.dirty("birthDate")) {
+    if (user.get("birthDate") && !normBirth) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Data de nascimento inválida. Use DD/MM/AAAA.");
+    }
+    if (normBirth) user.set("birthDate", normBirth);
+  }
+
+  if (isNew && newScope !== "admin") {
+    if (!isValidCpf(cleanCpf)) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Um CPF válido é obrigatório para criar a conta.");
+    }
+    if (!normBirth) {
+      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Data de nascimento válida é obrigatória.");
+    }
+  }
+
+  // Garante unicidade de CPF por escopo e valida titularidade em contas separadas Player/Creator
+  if (cleanCpf && (isNew || !oldCleanCpf || !oldNormBirth)) {
+    const existingMatches = await findUsersByCpf(cleanCpf);
+    for (const match of existingMatches) {
+      if (user.id && match.id === user.id) continue;
+      const matchScope = normalizeAccountScope(match.get("role"), match.get("isAdmin"));
+      if (matchScope === newScope) {
+        throw new Parse.Error(
+          Parse.Error.VALIDATION_ERROR,
+          newScope === "creator"
+            ? "Já existe uma conta de Criador cadastrada com este CPF."
+            : "Já existe uma conta de usuário cadastrada com este CPF."
+        );
+      }
+      const matchBirth = normalizeBirthDate(match.get("birthDate"));
+      if (matchBirth && normBirth && matchBirth !== normBirth) {
+        throw new Parse.Error(
+          Parse.Error.VALIDATION_ERROR,
+          "Este CPF já está cadastrado com outra data de nascimento."
+        );
+      }
+    }
+  }
+});
+
+// -----------------------------------------------------------------------------
+// Autenticação & Cadastro Seguro (Player: CPF + Data Nasc. | Creator: E-mail + Senha)
+// -----------------------------------------------------------------------------
+Parse.Cloud.define("registerPlayerAccount", async (request) => {
+  const { fullName, cpf, birthDate, phone } = request.params || {};
+  const cleanName = String(fullName || "").trim();
+  const cleanCpf = normalizeCpf(cpf);
+  const normBirth = normalizeBirthDate(birthDate);
+  const cleanPhone = String(phone || "").trim();
+  const phoneDigits = cleanPhone.replace(/\D/g, "");
+
+  if (cleanName.length < 3) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Informe seu nome completo.");
+  }
+  if (!isValidCpf(cleanCpf)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "CPF inválido.");
+  }
+  if (!normBirth) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Data de nascimento inválida. Use DD/MM/AAAA.");
+  }
+  if (phoneDigits.length < 10) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Telefone/WhatsApp inválido.");
+  }
+
+  const existingMatches = await findUsersByCpf(cleanCpf);
+  let linkedCreator = null;
+  for (const match of existingMatches) {
+    const matchScope = normalizeAccountScope(match.get("role"), match.get("isAdmin"));
+    if (matchScope === "player") {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        "Já existe uma conta cadastrada com este CPF. Faça login com seu CPF e data de nascimento."
+      );
+    }
+    if (matchScope === "creator") {
+      const creatorBirth = normalizeBirthDate(match.get("birthDate"));
+      if (creatorBirth && creatorBirth !== normBirth) {
+        throw new Parse.Error(
+          Parse.Error.VALIDATION_ERROR,
+          "Este CPF já pertence a outro titular cadastrado (data de nascimento divergente)."
+        );
+      }
+      linkedCreator = match;
+    }
+  }
+
+  const ephemeralSecret = crypto.randomBytes(24).toString("hex");
+  const playerEmail = `${cleanCpf}@player.oenigma.app`;
+  const user = new Parse.User();
+  user.set("username", cleanCpf);
+  user.set("email", playerEmail);
+  user.set("password", ephemeralSecret);
+  user.set("name", cleanName);
+  user.set("cpf", cleanCpf);
+  user.set("birthDate", normBirth);
+  user.set("phone", cleanPhone);
+  user.set("balance", 0);
+  user.set("xp", 0);
+  user.set("role", "player");
+  user.set("isAdmin", false);
+  user.set("authMode", "cpf_birthdate");
+  if (linkedCreator) {
+    user.set("linkedCreatorId", linkedCreator.id);
+  }
+
+  await user.signUp(null, { useMasterKey: true });
+  const loggedIn = await Parse.User.logIn(cleanCpf, ephemeralSecret);
+
+  return {
+    success: true,
+    userId: user.id,
+    sessionToken: loggedIn.getSessionToken(),
+  };
+});
+
+Parse.Cloud.define("loginWithCpfAndBirthDate", async (request) => {
+  const { cpf, birthDate } = request.params || {};
+  const cleanCpf = normalizeCpf(cpf);
+  const normBirth = normalizeBirthDate(birthDate);
+
+  if (!isValidCpf(cleanCpf)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Informe um CPF válido.");
+  }
+  if (!normBirth) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Informe uma data de nascimento válida (DD/MM/AAAA).");
+  }
+
+  const matches = await findUsersByCpf(cleanCpf);
+  const playerUser = matches.find(
+    (m) => normalizeAccountScope(m.get("role"), m.get("isAdmin")) === "player"
+  );
+
+  if (!playerUser) {
+    const hasCreatorOrAdmin = matches.length > 0;
+    if (hasCreatorOrAdmin) {
+      throw new Parse.Error(
+        Parse.Error.OBJECT_NOT_FOUND,
+        "Este CPF possui apenas acesso de Criador/Admin. Crie uma conta de Explorador separada para jogar."
+      );
+    }
+    throw new Parse.Error(
+      Parse.Error.OBJECT_NOT_FOUND,
+      "Nenhuma conta encontrada para este CPF. Verifique os dados ou crie sua conta."
+    );
+  }
+
+  if (playerUser.get("isBanned") === true) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      "Esta conta está suspensa pela moderação."
+    );
+  }
+
+  const now = Date.now();
+  const lockedUntil = Number(playerUser.get("loginLockedUntil") || 0);
+  if (lockedUntil > now) {
+    const remainingMinutes = Math.max(1, Math.ceil((lockedUntil - now) / 60000));
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      `Muitas tentativas incorretas. Aguarde ${remainingMinutes} min e tente novamente.`
+    );
+  }
+
+  const storedBirth = normalizeBirthDate(playerUser.get("birthDate"));
+  if (!storedBirth) {
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      "Cadastro sem data de nascimento confirmada. Contate o suporte para regularização."
+    );
+  }
+
+  if (storedBirth !== normBirth) {
+    const nextAttempts = Number(playerUser.get("loginFailedAttempts") || 0) + 1;
+    playerUser.set("loginFailedAttempts", nextAttempts);
+    if (nextAttempts >= 5) {
+      playerUser.set("loginLockedUntil", now + 15 * 60 * 1000);
+      playerUser.set("loginFailedAttempts", 0);
+    }
+    await playerUser.save(null, { useMasterKey: true });
+    throw new Parse.Error(
+      Parse.Error.VALIDATION_ERROR,
+      "CPF ou data de nascimento não conferem."
+    );
+  }
+
+  const sessionSecret = crypto.randomBytes(24).toString("hex");
+  playerUser.set("loginFailedAttempts", 0);
+  playerUser.set("loginLockedUntil", null);
+  playerUser.set("authMode", "cpf_birthdate");
+  playerUser.set("cpf", cleanCpf);
+  playerUser.set("birthDate", normBirth);
+  playerUser.set("password", sessionSecret);
+  await playerUser.save(null, { useMasterKey: true });
+
+  const username = playerUser.get("username") || cleanCpf;
+  const loggedIn = await Parse.User.logIn(username, sessionSecret);
+
+  return {
+    success: true,
+    userId: playerUser.id,
+    sessionToken: loggedIn.getSessionToken(),
+  };
+});
+
+Parse.Cloud.define("registerCreatorAccount", async (request) => {
+  const { email, password, fullName, cpf, birthDate, phone } = request.params || {};
+  const cleanEmail = String(email || "").trim().toLowerCase();
+  const cleanPassword = String(password || "").trim();
+  const cleanName = String(fullName || "").trim();
+  const cleanCpf = normalizeCpf(cpf);
+  const normBirth = normalizeBirthDate(birthDate);
+  const cleanPhone = String(phone || "").trim();
+  const phoneDigits = cleanPhone.replace(/\D/g, "");
+
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Informe um e-mail válido.");
+  }
+  if (cleanPassword.length < 6) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "A senha do Criador deve ter no mínimo 6 caracteres.");
+  }
+  if (cleanName.length < 3) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Informe seu nome completo ou marca.");
+  }
+  if (!isValidCpf(cleanCpf)) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "CPF inválido.");
+  }
+  if (!normBirth) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Data de nascimento inválida. Use DD/MM/AAAA.");
+  }
+  if (phoneDigits.length < 10) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Telefone/WhatsApp inválido.");
+  }
+
+  const qEmail = new Parse.Query(Parse.User);
+  qEmail.equalTo("email", cleanEmail);
+  const qUserEmail = new Parse.Query(Parse.User);
+  qUserEmail.equalTo("username", cleanEmail);
+  const existingEmail = await Parse.Query.or(qEmail, qUserEmail).first({ useMasterKey: true });
+  if (existingEmail) {
+    throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Este e-mail já está cadastrado em outra conta.");
+  }
+
+  const existingMatches = await findUsersByCpf(cleanCpf);
+  let linkedPlayer = null;
+  for (const match of existingMatches) {
+    const matchScope = normalizeAccountScope(match.get("role"), match.get("isAdmin"));
+    if (matchScope === "creator") {
+      throw new Parse.Error(
+        Parse.Error.VALIDATION_ERROR,
+        "Já existe uma conta de Criador cadastrada com este CPF."
+      );
+    }
+    if (matchScope === "player") {
+      const playerBirth = normalizeBirthDate(match.get("birthDate"));
+      if (playerBirth && playerBirth !== normBirth) {
+        throw new Parse.Error(
+          Parse.Error.VALIDATION_ERROR,
+          "Este CPF já está em uso em uma conta de jogador com outra data de nascimento."
+        );
+      }
+      linkedPlayer = match;
+    }
+  }
+
+  const creatorUser = new Parse.User();
+  creatorUser.set("username", cleanEmail);
+  creatorUser.set("email", cleanEmail);
+  creatorUser.set("password", cleanPassword);
+  creatorUser.set("name", cleanName);
+  creatorUser.set("cpf", cleanCpf);
+  creatorUser.set("birthDate", normBirth);
+  creatorUser.set("phone", cleanPhone);
+  creatorUser.set("balance", 0);
+  creatorUser.set("xp", 0);
+  creatorUser.set("role", "creator");
+  creatorUser.set("isAdmin", false);
+  if (linkedPlayer) {
+    creatorUser.set("linkedPlayerId", linkedPlayer.id);
+  }
+
+  await creatorUser.signUp(null, { useMasterKey: true });
+  const loggedIn = await Parse.User.logIn(cleanEmail, cleanPassword);
+
+  return {
+    success: true,
+    userId: creatorUser.id,
+    sessionToken: loggedIn.getSessionToken(),
+    linkedExistingPlayer: Boolean(linkedPlayer),
+  };
+});
 
 // -----------------------------------------------------------------------------
 // App / Home Functions
@@ -78,10 +457,13 @@ Parse.Cloud.define("getHomeScreenData", async (request) => {
     let playerData = {};
 
     if (user) {
+      const normalizedUserCpf = normalizeCpf(user.get("cpf"));
+      const normalizedUserBirth = normalizeBirthDate(user.get("birthDate"));
       walletData = {
         objectId: user.id,
         name: user.get("name") || user.get("username") || "Jogador",
         email: user.get("email") || "",
+        cpf: normalizedUserCpf,
         balance: parseMoney(user.get("balance")),
         photoURL: user.get("photoURL") || null,
         lastWonEventName: user.get("lastWonEventName"),
@@ -93,9 +475,9 @@ Parse.Cloud.define("getHomeScreenData", async (request) => {
         winnerEvents: user.get("winnerEvents") || [],
         name: user.get("name") || user.get("username") || "Jogador",
         email: user.get("email") || "",
-        cpf: user.get("cpf") || "",
+        cpf: normalizedUserCpf,
         phone: user.get("phone") || "",
-        birthDate: user.get("birthDate") || "",
+        birthDate: normalizedUserBirth || (user.get("birthDate") || ""),
         photoURL: user.get("photoURL") || null
       };
     } else {
@@ -500,6 +882,7 @@ Parse.Cloud.define("getUserWalletData", async (request) => {
     objectId: user.id,
     name: user.get("name") || user.get("username") || "Jogador",
     email: user.get("email") || "",
+    cpf: normalizeCpf(user.get("cpf")),
     balance: parseMoney(user.get("balance")),
     photoURL: user.get("photoURL") || null,
     lastWonEventName: user.get("lastWonEventName"),
@@ -516,6 +899,18 @@ Parse.Cloud.define("subscribeToEvent", async (request) => {
 
   try {
     await user.fetch({ useMasterKey: true });
+    if (normalizeAccountScope(user.get("role"), user.get("isAdmin")) !== "player") {
+      throw new Parse.Error(
+        Parse.Error.OPERATION_FORBIDDEN,
+        "Ações de jogo são exclusivas para contas de Explorador (Jogador)."
+      );
+    }
+    if (normalizeAccountScope(user.get("role"), user.get("isAdmin")) !== "player") {
+      throw new Parse.Error(
+        Parse.Error.OPERATION_FORBIDDEN,
+        "Inscrições em eventos são permitidas apenas em contas de Explorador (Jogador)."
+      );
+    }
 
     const Event = Parse.Object.extend("Event");
     const query = new Parse.Query(Event);
@@ -690,6 +1085,12 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
 
   try {
     await user.fetch({ useMasterKey: true });
+    if (normalizeAccountScope(user.get("role"), user.get("isAdmin")) !== "player") {
+      throw new Parse.Error(
+        Parse.Error.OPERATION_FORBIDDEN,
+        "Ações de jogo são exclusivas para contas de Explorador (Jogador)."
+      );
+    }
 
     let userEvents = user.get("events") || {};
     let eventProgress = userEvents[eventId] || {};
@@ -1687,17 +2088,24 @@ Parse.Cloud.define("paymentWebhook", async (request) => {
 Parse.Cloud.define("requestWithdrawal", async (request) => {
   const user = request.user;
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Usuário não autenticado.");
-  const { amount, pixKey, pixKeyType } = request.params;
-
-  if (!pixKey || typeof pixKey !== 'string' || pixKey.trim().length === 0) {
-    throw new Parse.Error(Parse.Error.INVALID_QUERY, "Chave Pix é obrigatória.");
-  }
+  const { amount, pixKey, pixKeyType } = request.params || {};
 
   let balanceDebited = false;
   let previousBalance = 0;
 
   try {
     await user.fetch({ useMasterKey: true });
+    if (normalizeAccountScope(user.get("role"), user.get("isAdmin")) !== "player") {
+      throw new Parse.Error(
+        Parse.Error.OPERATION_FORBIDDEN,
+        "Saques do aplicativo explorador são exclusivos para contas de jogador."
+      );
+    }
+
+    const mandatoryPix = resolveMandatoryPixCpf(Parse, user, pixKey, pixKeyType);
+    const enforcedPixKey = mandatoryPix.pixKey;
+    const enforcedPixType = mandatoryPix.pixKeyType;
+
     previousBalance = parseMoney(user.get("balance"));
     const numAmount = validateWithdrawalAmount(Parse, amount, previousBalance, 5.0);
 
@@ -1714,8 +2122,8 @@ Parse.Cloud.define("requestWithdrawal", async (request) => {
     const withdrawal = new Withdrawal();
     withdrawal.set("amount", numAmount);
     withdrawal.set("status", "pending");
-    withdrawal.set("pixKey", pixKey.trim());
-    withdrawal.set("pixKeyType", pixKeyType || "CHAVE_ALEATORIA");
+    withdrawal.set("pixKey", enforcedPixKey);
+    withdrawal.set("pixKeyType", enforcedPixType);
     withdrawal.set("user", user);
     withdrawal.set("userName", userName);
     withdrawal.set("userEmail", userEmail);
@@ -1728,22 +2136,24 @@ Parse.Cloud.define("requestWithdrawal", async (request) => {
       type: "withdrawal",
       amount: numAmount,
       status: "pending",
-      description: `Saque Pix para ${pixKey.trim()}`,
+      description: `Saque Pix CPF ${formatCpf(enforcedPixKey)}`,
       extra: {
         withdrawalId: withdrawal.id,
-        pixKey: pixKey.trim(),
-        pixKeyType: pixKeyType || "CHAVE_ALEATORIA",
+        pixKey: enforcedPixKey,
+        pixKeyType: enforcedPixType,
       },
       throwOnError: true,
     });
 
-    console.log(`[requestWithdrawal] Saque solicitado: R$ ${numAmount} por ${userName} (${user.id}). Novo saldo: R$ ${newBalance}`);
+    console.log(`[requestWithdrawal] Saque solicitado: R$ ${numAmount} por ${userName} (${user.id}) CPF ${formatCpf(enforcedPixKey)}. Novo saldo: R$ ${newBalance}`);
 
     return {
       success: true,
-      message: "Solicitação de saque enviada com sucesso!",
+      message: "Solicitação de saque enviada com sucesso para o CPF cadastrado!",
       withdrawalId: withdrawal.id,
-      newBalance: newBalance
+      newBalance: newBalance,
+      pixKey: enforcedPixKey,
+      pixKeyType: enforcedPixType,
     };
   } catch (error) {
     if (balanceDebited) {

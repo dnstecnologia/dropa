@@ -3,9 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:pinput/pinput.dart';
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   final bool returnToCallerOnSuccess;
@@ -21,8 +21,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final _cpfController = TextEditingController();
   final _birthDateController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
   bool _isLoading = false;
@@ -33,78 +31,58 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     _cpfController.dispose();
     _birthDateController.dispose();
     _phoneController.dispose();
-    _passwordController.dispose();
-    _confirmPasswordController.dispose();
     super.dispose();
   }
 
   Future<void> _submitForm() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() => _isLoading = true);
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isLoading = true);
 
-      final authRepository = ref.read(authRepositoryProvider);
-      final cleanCpf = _cpfController.text.replaceAll(RegExp(r'\D'), '');
+    final authRepository = ref.read(authRepositoryProvider);
+    final error = await authRepository.signUpPlayer(
+      fullName: _fullNameController.text.trim(),
+      cpf: _cpfController.text,
+      birthDate: _birthDateController.text.trim(),
+      phone: _phoneController.text.trim(),
+    );
 
-      final error = await authRepository.signUpWithCpfAndPassword(
-        password: _passwordController.text.trim(),
-        fullName: _fullNameController.text.trim(),
-        cpf: cleanCpf,
-        birthDate: _birthDateController.text.trim(),
-        phone: _phoneController.text.trim(),
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+
+    if (error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Row(
+            children: [
+              const FaIcon(
+                FontAwesomeIcons.circleExclamation,
+                color: Colors.white,
+                size: 16,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  error,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+          backgroundColor: AppColors.danger,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
       );
-
-      if (mounted) {
-        if (error != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(error, style: const TextStyle(fontWeight: FontWeight.bold)),
-              backgroundColor: AppColors.danger,
-              behavior: SnackBarBehavior.floating,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-          );
-        } else {
-          if (widget.returnToCallerOnSuccess) {
-            Navigator.of(context).pop(true);
-          } else {
-            Navigator.of(context).popUntil((route) => route.isFirst);
-          }
-        }
-        setState(() => _isLoading = false);
-      }
+      return;
     }
-  }
 
-  String? _validateCpf(String? value) {
-    if (value == null || value.isEmpty) return 'Campo obrigatório';
-    final cleanCpf = value.replaceAll(RegExp(r'\D'), '');
-    if (cleanCpf.length != 11) return 'CPF incompleto';
-    if (!_isValidCpf(cleanCpf)) return 'CPF inválido';
-    return null;
-  }
-
-  bool _isValidCpf(String cpf) {
-    if (RegExp(r'^(\d)\1{10}$').hasMatch(cpf)) return false;
-
-    List<int> digits = cpf.split('').map(int.parse).toList();
-
-    int sum = 0;
-    for (int i = 0; i < 9; i++) {
-      sum += digits[i] * (10 - i);
+    if (widget.returnToCallerOnSuccess) {
+      Navigator.of(context).pop(true);
+    } else {
+      Navigator.of(context).popUntil((route) => route.isFirst);
     }
-    int firstVerifier = (sum * 10) % 11;
-    if (firstVerifier == 10) firstVerifier = 0;
-    if (firstVerifier != digits[9]) return false;
-
-    sum = 0;
-    for (int i = 0; i < 10; i++) {
-      sum += digits[i] * (11 - i);
-    }
-    int secondVerifier = (sum * 10) % 11;
-    if (secondVerifier == 10) secondVerifier = 0;
-    if (secondVerifier != digits[10]) return false;
-
-    return true;
   }
 
   @override
@@ -113,49 +91,57 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       backgroundColor: const Color(0xFF0B1115),
       body: Stack(
         children: [
-          // Luzes ambientais suaves (Padrão Enigma)
           Positioned(
-            top: -50,
-            right: -50,
+            top: -80,
+            right: -70,
             child: Container(
-              width: 240,
-              height: 240,
+              width: 280,
+              height: 280,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.verdeVale.withValues(alpha: 0.10),
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.verdeVale.withValues(alpha: 0.22),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
           Positioned(
-            bottom: 80,
-            left: -50,
+            bottom: -60,
+            left: -80,
             child: Container(
-              width: 240,
-              height: 240,
+              width: 300,
+              height: 300,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: AppColors.amareloVale.withValues(alpha: 0.08),
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.amareloVale.withValues(alpha: 0.14),
+                    Colors.transparent,
+                  ],
+                ),
               ),
             ),
           ),
-
           SafeArea(
             child: Column(
               children: [
-                // Top Bar customizada
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Navigator.canPop(context)
                           ? GestureDetector(
-                              onTap: () {
-                                Navigator.of(context).pop();
-                              },
+                              onTap: () => Navigator.of(context).pop(),
                               child: Container(
-                                width: 38,
-                                height: 38,
+                                width: 40,
+                                height: 40,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF131D24),
                                   shape: BoxShape.circle,
@@ -165,37 +151,60 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                   ),
                                 ),
                                 child: const Center(
-                                  child: FaIcon(FontAwesomeIcons.chevronLeft, color: Colors.white, size: 13),
+                                  child: FaIcon(
+                                    FontAwesomeIcons.chevronLeft,
+                                    color: Colors.white,
+                                    size: 13,
+                                  ),
                                 ),
                               ),
                             )
-                          : const SizedBox(width: 38),
-                      Text(
-                        'CRIAR CONTA',
-                        style: GoogleFonts.cinzel(
-                          fontWeight: FontWeight.w900,
-                          color: Colors.white,
-                          fontSize: 16,
-                          letterSpacing: 1.2,
+                          : const SizedBox(width: 40),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF131D24),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: AppColors.amareloVale.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Text(
+                          'PASSAPORTE ÚNICO',
+                          style: GoogleFonts.cinzel(
+                            color: AppColors.amareloVale,
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.0,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 38),
+                      const SizedBox(width: 40),
                     ],
                   ),
                 ),
-
                 Expanded(
                   child: SingleChildScrollView(
                     physics: const BouncingScrollPhysics(),
-                    padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildHeader(),
-                        const SizedBox(height: 24),
-                        _buildSignUpForm(),
-                        const SizedBox(height: 32),
-                      ],
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 12,
+                    ),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: Column(
+                          children: [
+                            _buildHeader(),
+                            const SizedBox(height: 20),
+                            _buildSignUpForm(),
+                            const SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -211,15 +220,31 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     return Column(
       children: [
         Container(
-          padding: const EdgeInsets.all(18),
+          width: 78,
+          height: 78,
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF131D24),
-            border: Border.all(color: const Color(0xFF1E3A45), width: 1.2),
+            color: const Color(0xFF0A161B),
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.verdeVale.withValues(alpha: 0.28),
+                blurRadius: 20,
+                spreadRadius: 2,
+              ),
+              BoxShadow(
+                color: AppColors.amareloVale.withValues(alpha: 0.14),
+                blurRadius: 16,
+              ),
+            ],
           ),
-          child: const FaIcon(FontAwesomeIcons.userPlus, color: AppColors.verdeVale, size: 28),
+          child: Image.asset(
+            'assets/images/compass_icon.png',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
+          ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         Text(
           'NOVO EXPLORADOR',
           style: GoogleFonts.cinzel(
@@ -231,12 +256,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'PREPARE-SE PARA A CAÇADA',
-          style: GoogleFonts.cinzel(
-            fontSize: 10,
-            letterSpacing: 2,
-            color: AppColors.amareloVale,
-            fontWeight: FontWeight.w800,
+          'Cadastro rápido e protegido em uma única etapa.',
+          textAlign: TextAlign.center,
+          style: GoogleFonts.inter(
+            fontSize: 12.5,
+            color: AppColors.cinzaMedio,
           ),
         ),
       ],
@@ -244,274 +268,275 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   }
 
   Widget _buildSignUpForm() {
-    final defaultPinTheme = PinTheme(
-      width: 46,
-      height: 54,
-      textStyle: GoogleFonts.orbitron(
-        fontSize: 20,
-        color: Colors.white,
-        fontWeight: FontWeight.bold,
-      ),
-      decoration: BoxDecoration(
-        color: const Color(0xFF0C171F),
-        border: Border.all(color: const Color(0xFF1E3A45)),
-        borderRadius: BorderRadius.circular(14),
-      ),
-    );
-
     return Container(
-      padding: const EdgeInsets.all(26),
       decoration: BoxDecoration(
-        color: const Color(0xFF131D24),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF1E3A45), width: 1.2),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF15222A), Color(0xFF101920)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF1F3C47), width: 1.3),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.35),
-            blurRadius: 20,
-            offset: const Offset(0, 8),
+            color: Colors.black.withValues(alpha: 0.45),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSectionTitle('DADOS PESSOAIS'),
-            const SizedBox(height: 14),
-            _buildFieldLabel('NOME COMPLETO', FontAwesomeIcons.solidUser),
-            const SizedBox(height: 6),
-            _buildTextFormField(
-              controller: _fullNameController,
-              hintText: "Seu nome",
-              icon: FontAwesomeIcons.idCard,
-              textCapitalization: TextCapitalization.words,
-              validator: (v) => v!.isEmpty ? 'Campo obrigatório' : null,
+      child: Column(
+        children: [
+          Container(
+            height: 3,
+            margin: const EdgeInsets.symmetric(horizontal: 28),
+            decoration: const BoxDecoration(
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
+              gradient: LinearGradient(
+                colors: [
+                  Colors.transparent,
+                  AppColors.verdeVale,
+                  AppColors.amareloVale,
+                  Colors.transparent,
+                ],
+              ),
             ),
-            const SizedBox(height: 18),
-            
-            _buildFieldLabel('CPF', FontAwesomeIcons.fingerprint),
-            const SizedBox(height: 6),
-            _buildTextFormField(
-              controller: _cpfController,
-              hintText: "000.000.000-00",
-              icon: FontAwesomeIcons.barcode,
-              keyboardType: TextInputType.number,
-              inputFormatters: [
-                FilteringTextInputFormatter.digitsOnly,
-                _CpfInputFormatter(),
-              ],
-              validator: _validateCpf,
-            ),
-            const SizedBox(height: 18),
-            
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildFieldLabel('DATA NASC.', FontAwesomeIcons.calendarDay),
-                      const SizedBox(height: 6),
-                      _buildTextFormField(
-                        controller: _birthDateController,
-                        hintText: "DD/MM/AAAA",
-                        icon: FontAwesomeIcons.cakeCandles,
-                        keyboardType: TextInputType.number,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          _DateInputFormatter(),
-                        ],
-                        validator: (v) => v!.length < 10 ? 'Data inválida' : null,
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Aviso de imutabilidade e chave Pix CPF
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppColors.amareloVale.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.amareloVale.withValues(alpha: 0.35),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildFieldLabel('TELEFONE', FontAwesomeIcons.phone),
-                      const SizedBox(height: 6),
-                      _buildTextFormField(
-                        controller: _phoneController,
-                        hintText: "(11) 99999-9999",
-                        icon: FontAwesomeIcons.mobileScreen,
-                        keyboardType: TextInputType.phone,
-                        inputFormatters: [
-                          FilteringTextInputFormatter.digitsOnly,
-                          _PhoneInputFormatter(),
-                        ],
-                        validator: (v) => v!.length < 14 ? 'Telefone inválido' : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            
-            const SizedBox(height: 28),
-            _buildSectionTitle('SEGURANÇA'),
-            const SizedBox(height: 14),
-
-            _buildFieldLabel('CRIAR SENHA (6 DÍGITOS)', FontAwesomeIcons.key),
-            const SizedBox(height: 8),
-            Center(
-              child: Pinput(
-                controller: _passwordController,
-                length: 6,
-                obscureText: true,
-                obscuringWidget: const FaIcon(FontAwesomeIcons.asterisk, size: 12, color: AppColors.amareloVale),
-                defaultPinTheme: defaultPinTheme,
-                focusedPinTheme: defaultPinTheme.copyWith(
-                  decoration: defaultPinTheme.decoration!.copyWith(
-                    border: Border.all(color: AppColors.verdeVale, width: 1.5),
-                    color: AppColors.verdeVale.withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(color: AppColors.verdeVale.withValues(alpha: 0.25), blurRadius: 8),
-                    ],
-                  ),
-                ),
-                validator: (s) => s!.length == 6 ? null : 'Mín. 6 dígitos',
-                keyboardType: TextInputType.number,
-              ),
-            ),
-            const SizedBox(height: 20),
-            
-            _buildFieldLabel('CONFIRMAR SENHA', FontAwesomeIcons.lock),
-            const SizedBox(height: 8),
-            Center(
-              child: Pinput(
-                controller: _confirmPasswordController,
-                length: 6,
-                obscureText: true,
-                obscuringWidget: const FaIcon(FontAwesomeIcons.asterisk, size: 12, color: AppColors.amareloVale),
-                defaultPinTheme: defaultPinTheme,
-                focusedPinTheme: defaultPinTheme.copyWith(
-                  decoration: defaultPinTheme.decoration!.copyWith(
-                    border: Border.all(color: AppColors.verdeVale, width: 1.5),
-                    color: AppColors.verdeVale.withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(color: AppColors.verdeVale.withValues(alpha: 0.25), blurRadius: 8),
-                    ],
-                  ),
-                ),
-                validator: (s) {
-                  if (s != _passwordController.text) return 'Senhas não coincidem';
-                  return s!.length == 6 ? null : 'Mín. 6 dígitos';
-                },
-                keyboardType: TextInputType.number,
-              ),
-            ),
-            
-            const SizedBox(height: 32),
-            
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: double.infinity,
-              height: 52,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(26),
-                gradient: AppColors.gradienteVerdeVale,
-                boxShadow: _isLoading
-                    ? []
-                    : [
-                        BoxShadow(
-                          color: AppColors.verdeVale.withValues(alpha: 0.35),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.only(top: 2),
+                          child: FaIcon(
+                            FontAwesomeIcons.lock,
+                            color: AppColors.amareloVale,
+                            size: 13,
+                          ),
                         ),
-                      ],
-              ),
-              child: ElevatedButton(
-                onPressed: _isLoading ? null : _submitForm,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: Colors.transparent,
-                  foregroundColor: Colors.white,
-                  shadowColor: Colors.transparent,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(26),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 22,
-                        width: 22,
-                        child: CircularProgressIndicator(
-                          color: Colors.white,
-                          strokeWidth: 2.5,
-                        ),
-                      )
-                    : Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            "FINALIZAR CADASTRO",
-                            style: GoogleFonts.cinzel(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.0,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'CPF e Data de Nascimento são permanentes após a criação, validam seu login sem senha e definem a chave Pix CPF dos seus saques.',
+                            style: GoogleFonts.inter(
+                              color: const Color(0xFFDDE6EB),
+                              fontSize: 11.2,
+                              height: 1.4,
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          const FaIcon(FontAwesomeIcons.check, size: 14),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Text(
-                  "Já tem uma conta? ",
-                  style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 13),
-                ),
-                GestureDetector(
-                  onTap: _isLoading
-                      ? null
-                      : () {
-                          HapticFeedback.lightImpact();
-                          Navigator.of(context).pop();
-                        },
-                  child: Text(
-                    "Fazer Login",
-                    style: GoogleFonts.inter(
-                      color: AppColors.verdeVale,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(height: 18),
+
+                  _buildSectionTitle('IDENTIDADE IMUTÁVEL'),
+                  const SizedBox(height: 12),
+
+                  _buildFieldLabel('CPF', FontAwesomeIcons.fingerprint),
+                  const SizedBox(height: 6),
+                  _buildTextFormField(
+                    controller: _cpfController,
+                    hintText: '000.000.000-00',
+                    icon: FontAwesomeIcons.idCard,
+                    keyboardType: TextInputType.number,
+                    useOrbitron: true,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      CpfTextInputFormatter(),
+                    ],
+                    validator: IdentityValidators.validateCpfField,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _buildFieldLabel(
+                    'DATA DE NASCIMENTO',
+                    FontAwesomeIcons.calendarDay,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildTextFormField(
+                    controller: _birthDateController,
+                    hintText: 'DD/MM/AAAA',
+                    icon: FontAwesomeIcons.cakeCandles,
+                    keyboardType: TextInputType.number,
+                    useOrbitron: true,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      BirthDateTextInputFormatter(),
+                    ],
+                    validator: IdentityValidators.validateBirthDateField,
+                  ),
+
+                  const SizedBox(height: 22),
+                  _buildSectionTitle('PERFIL DO EXPLORADOR'),
+                  const SizedBox(height: 12),
+
+                  _buildFieldLabel('NOME COMPLETO', FontAwesomeIcons.solidUser),
+                  const SizedBox(height: 6),
+                  _buildTextFormField(
+                    controller: _fullNameController,
+                    hintText: 'Seu nome completo',
+                    icon: FontAwesomeIcons.userTag,
+                    textCapitalization: TextCapitalization.words,
+                    validator: (v) => (v == null || v.trim().length < 3)
+                        ? 'Informe seu nome completo'
+                        : null,
+                  ),
+                  const SizedBox(height: 14),
+
+                  _buildFieldLabel(
+                    'CELULAR / WHATSAPP',
+                    FontAwesomeIcons.phone,
+                  ),
+                  const SizedBox(height: 6),
+                  _buildTextFormField(
+                    controller: _phoneController,
+                    hintText: '(11) 99999-9999',
+                    icon: FontAwesomeIcons.mobileScreen,
+                    keyboardType: TextInputType.phone,
+                    useOrbitron: true,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      PhoneTextInputFormatter(),
+                    ],
+                    validator: IdentityValidators.validatePhoneField,
+                  ),
+
+                  const SizedBox(height: 24),
+                  Container(
+                    height: 52,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(18),
+                      gradient: AppColors.gradienteVerdeVale,
+                      boxShadow: _isLoading
+                          ? []
+                          : [
+                              BoxShadow(
+                                color: AppColors.verdeVale.withValues(
+                                  alpha: 0.35,
+                                ),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                    ),
+                    child: ElevatedButton(
+                      onPressed: _isLoading
+                          ? null
+                          : () {
+                              HapticFeedback.lightImpact();
+                              _submitForm();
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        shadowColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                      ),
+                      child: _isLoading
+                          ? const SizedBox(
+                              height: 22,
+                              width: 22,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2.5,
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Flexible(
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      'ATIVAR CONTA',
+                                      style: GoogleFonts.cinzel(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 1.0,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const FaIcon(FontAwesomeIcons.check, size: 14),
+                              ],
+                            ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 4,
+                    children: [
+                      Text(
+                        'Já possui cadastro?',
+                        style: GoogleFonts.inter(
+                          color: AppColors.cinzaMedio,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                      GestureDetector(
+                        onTap: _isLoading
+                            ? null
+                            : () {
+                                HapticFeedback.lightImpact();
+                                Navigator.of(context).pop();
+                              },
+                        child: Text(
+                          'Fazer Login',
+                          style: GoogleFonts.inter(
+                            color: AppColors.verdeVale,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _buildSectionTitle(String title) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       children: [
         Text(
           title,
           style: GoogleFonts.cinzel(
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w800,
-            color: AppColors.cinzaMedio,
-            letterSpacing: 1.2,
+            color: AppColors.amareloVale,
+            letterSpacing: 1.1,
           ),
         ),
-        const SizedBox(height: 6),
-        Container(
-          height: 1,
-          width: double.infinity,
-          color: const Color(0xFF1E3A45),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Container(height: 1, color: const Color(0xFF1E3A45)),
         ),
       ],
     );
@@ -520,15 +545,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   Widget _buildFieldLabel(String label, FaIconData icon) {
     return Row(
       children: [
-        FaIcon(icon, size: 12, color: AppColors.verdeVale),
-        const SizedBox(width: 8),
-        Text(
-          label,
-          style: GoogleFonts.cinzel(
-            color: Colors.white,
-            fontSize: 10.5,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
+        FaIcon(icon, size: 11.5, color: AppColors.verdeVale),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: GoogleFonts.cinzel(
+              color: Colors.white,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
       ],
@@ -541,117 +570,66 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     required FaIconData icon,
     String? Function(String?)? validator,
     TextInputType? keyboardType,
-    List<TextInputFormatter>? inputFormatters,
     TextCapitalization textCapitalization = TextCapitalization.none,
+    bool useOrbitron = false,
+    List<TextInputFormatter>? inputFormatters,
   }) {
     return TextFormField(
       controller: controller,
       validator: validator,
       keyboardType: keyboardType,
-      inputFormatters: inputFormatters,
       textCapitalization: textCapitalization,
-      style: GoogleFonts.inter(
-        color: Colors.white,
-        fontWeight: FontWeight.w600,
-        fontSize: 14,
-      ),
+      inputFormatters: inputFormatters,
+      style: useOrbitron
+          ? GoogleFonts.orbitron(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 13.5,
+              letterSpacing: 0.6,
+            )
+          : GoogleFonts.inter(
+              color: Colors.white,
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
       decoration: InputDecoration(
         filled: true,
-        fillColor: const Color(0xFF0C171F),
+        fillColor: const Color(0xFF0A1218),
         hintText: hintText,
-        hintStyle: GoogleFonts.inter(
-          color: AppColors.cinzaMedio,
-          fontSize: 13,
-        ),
+        hintStyle: (useOrbitron ? GoogleFonts.orbitron() : GoogleFonts.inter())
+            .copyWith(
+              color: AppColors.cinzaMedio.withValues(alpha: 0.45),
+              fontSize: 13,
+            ),
         prefixIcon: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14.0),
-          child: FaIcon(icon, color: AppColors.cinzaMedio, size: 14),
+          padding: const EdgeInsets.all(14.0),
+          child: FaIcon(icon, color: AppColors.verdeVale, size: 15),
         ),
-        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-        contentPadding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 15,
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF1E3A45)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: Color(0xFF1E3A45)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: AppColors.verdeVale, width: 1.5),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.verdeVale, width: 1.6),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.danger),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: AppColors.danger, width: 1.5),
         ),
       ),
-    );
-  }
-}
-
-class _CpfInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-    if (text.length > 11) return oldValue;
-    var newText = '';
-    for (var i = 0; i < text.length; i++) {
-      if (i == 3 || i == 6) {
-        newText += '.';
-      } else if (i == 9) {
-        newText += '-';
-      }
-      newText += text[i];
-    }
-    return TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
-    );
-  }
-}
-
-class _DateInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-    if (text.length > 8) return oldValue;
-    var newText = '';
-    for (var i = 0; i < text.length; i++) {
-      if (i == 2 || i == 4) newText += '/';
-      newText += text[i];
-    }
-    return TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
-    );
-  }
-}
-
-class _PhoneInputFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final text = newValue.text;
-    if (text.length > 11) return oldValue;
-    var newText = '';
-    for (var i = 0; i < text.length; i++) {
-      if (i == 0) newText += '(';
-      newText += text[i];
-      if (i == 1) newText += ') ';
-      if (i == 6) newText += '-';
-    }
-    return TextEditingValue(
-      text: newText,
-      selection: TextSelection.collapsed(offset: newText.length),
     );
   }
 }

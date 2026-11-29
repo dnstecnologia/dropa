@@ -4,13 +4,16 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/identity_validators.dart';
 
 class WalletWithdrawSheet extends StatefulWidget {
   final double currentBalance;
+  final String? userCpf;
 
   const WalletWithdrawSheet({
     super.key,
     required this.currentBalance,
+    this.userCpf,
   });
 
   @override
@@ -19,9 +22,8 @@ class WalletWithdrawSheet extends StatefulWidget {
 
 class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
   final _amountController = TextEditingController();
-  final _pixKeyController = TextEditingController();
 
-  String _pixKeyType = 'CPF'; // CPF, CNPJ, EMAIL, TELEFONE, CHAVE_ALEATORIA
+  String _registeredCpf = '';
   bool _isLoading = false;
   String? _errorMessage;
   double _enteredAmount = 0.0;
@@ -29,14 +31,30 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
   @override
   void initState() {
     super.initState();
+    _registeredCpf = IdentityValidators.normalizeCpf(widget.userCpf);
+    if (!IdentityValidators.isValidCpf(_registeredCpf)) {
+      _loadRegisteredCpf();
+    }
     _amountController.addListener(_onAmountChanged);
+  }
+
+  Future<void> _loadRegisteredCpf() async {
+    try {
+      final user = await ParseUser.currentUser() as ParseUser?;
+      if (user != null && mounted) {
+        final rawCpf = user.get<String>('cpf') ?? user.get<String>('username') ?? '';
+        final clean = IdentityValidators.normalizeCpf(rawCpf);
+        if (IdentityValidators.isValidCpf(clean)) {
+          setState(() => _registeredCpf = clean);
+        }
+      }
+    } catch (_) {}
   }
 
   @override
   void dispose() {
     _amountController.removeListener(_onAmountChanged);
     _amountController.dispose();
-    _pixKeyController.dispose();
     super.dispose();
   }
 
@@ -57,10 +75,19 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
     }
   }
 
+  bool get _hasValidRegisteredCpf => IdentityValidators.isValidCpf(_registeredCpf);
+
   Future<void> _submitWithdrawal() async {
     final amountText = _amountController.text.replaceAll(',', '.').trim();
     final amount = double.tryParse(amountText);
-    final pixKey = _pixKeyController.text.trim();
+
+    if (!_hasValidRegisteredCpf) {
+      setState(
+        () => _errorMessage =
+            'Seu cadastro não possui um CPF válido vinculado para receber o saque Pix.',
+      );
+      return;
+    }
 
     if (amount == null || amount <= 0) {
       setState(() => _errorMessage = 'Informe um valor válido para o saque.');
@@ -77,11 +104,6 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
       return;
     }
 
-    if (pixKey.isEmpty) {
-      setState(() => _errorMessage = 'Digite a sua chave Pix.');
-      return;
-    }
-
     setState(() {
       _isLoading = true;
       _errorMessage = null;
@@ -91,8 +113,8 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
       final res = await ParseCloudFunction('requestWithdrawal').execute(
         parameters: {
           'amount': amount,
-          'pixKey': pixKey,
-          'pixKeyType': _pixKeyType,
+          'pixKey': _registeredCpf,
+          'pixKeyType': 'CPF',
         },
       );
 
@@ -120,6 +142,9 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final remainingBalance = (widget.currentBalance - _enteredAmount).clamp(0.0, widget.currentBalance);
+    final formattedCpf = _hasValidRegisteredCpf
+        ? IdentityValidators.formatCpf(_registeredCpf)
+        : 'CPF inválido no cadastro';
 
     return Container(
       decoration: BoxDecoration(
@@ -149,22 +174,27 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
               children: [
                 const FaIcon(FontAwesomeIcons.pix, color: Color(0xFF32BCAD), size: 18),
                 const SizedBox(width: 8),
-                Text(
-                  'SACAR VIA PIX',
-                  style: GoogleFonts.cinzel(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.0,
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      'SACAR VIA PIX CPF',
+                      style: GoogleFonts.cinzel(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 6),
             Text(
-              'Transfira seus ganhos diretamente para sua conta bancária via Pix.',
+              'Transferência exclusiva para a chave Pix CPF titular desta conta.',
               textAlign: TextAlign.center,
-              style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 13),
+              style: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 12.5),
             ),
             const SizedBox(height: 18),
 
@@ -224,6 +254,97 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                 ],
               ),
             ),
+            const SizedBox(height: 16),
+
+            // Chave Pix CPF vinculada (somente leitura)
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B1115),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: _hasValidRegisteredCpf
+                      ? AppColors.verdeVale.withValues(alpha: 0.45)
+                      : AppColors.danger.withValues(alpha: 0.55),
+                  width: 1.2,
+                ),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: (_hasValidRegisteredCpf ? AppColors.verdeVale : AppColors.danger)
+                          .withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Center(
+                      child: FaIcon(
+                        _hasValidRegisteredCpf
+                            ? FontAwesomeIcons.lock
+                            : FontAwesomeIcons.triangleExclamation,
+                        color: _hasValidRegisteredCpf ? AppColors.verdeVale : AppColors.danger,
+                        size: 15,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                'CHAVE PIX VINCULADA (CPF)',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.cinzel(
+                                  color: AppColors.cinzaMedio,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.7,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: AppColors.verdeVale.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                'FIXA',
+                                style: GoogleFonts.cinzel(
+                                  color: AppColors.verdeVale,
+                                  fontSize: 8.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          formattedCpf,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.orbitron(
+                            color: Colors.white,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
             const SizedBox(height: 18),
 
             // Valor do Saque
@@ -262,47 +383,7 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                 _buildQuickAmountChip('Tudo', widget.currentBalance),
               ],
             ),
-            const SizedBox(height: 18),
 
-            // Tipo de Chave Pix
-            Text(
-              'Tipo de Chave Pix:',
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
-            ),
-            const SizedBox(height: 8),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildPixTypeChip('CPF', 'CPF'),
-                  const SizedBox(width: 8),
-                  _buildPixTypeChip('CNPJ', 'CNPJ'),
-                  const SizedBox(width: 8),
-                  _buildPixTypeChip('E-mail', 'EMAIL'),
-                  const SizedBox(width: 8),
-                  _buildPixTypeChip('Celular', 'TELEFONE'),
-                  const SizedBox(width: 8),
-                  _buildPixTypeChip('Chave Aleatória', 'CHAVE_ALEATORIA'),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-
-            // Campo Chave Pix
-            TextField(
-              controller: _pixKeyController,
-              style: GoogleFonts.inter(color: Colors.white, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: _getPixKeyHint(),
-                hintStyle: GoogleFonts.inter(color: AppColors.cinzaMedio, fontSize: 13),
-                prefixIcon: const Icon(Icons.key, color: AppColors.verdeVale, size: 18),
-                filled: true,
-                fillColor: Colors.black.withValues(alpha: 0.25),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1))),
-                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: AppColors.verdeVale)),
-              ),
-            ),
             if (_errorMessage != null) ...[
               const SizedBox(height: 12),
               Container(
@@ -317,14 +398,15 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                 ),
               ),
             ],
-            const SizedBox(height: 24),
+            const SizedBox(height: 22),
 
             // Botão Confirmar Saque
             ElevatedButton(
-              onPressed: _isLoading ? null : _submitWithdrawal,
+              onPressed: (_isLoading || !_hasValidRegisteredCpf) ? null : _submitWithdrawal,
               style: ElevatedButton.styleFrom(
                 backgroundColor: AppColors.verdeVale,
                 foregroundColor: Colors.white,
+                disabledBackgroundColor: AppColors.verdeVale.withValues(alpha: 0.35),
                 padding: const EdgeInsets.symmetric(vertical: 16),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                 elevation: 0,
@@ -340,12 +422,16 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
                       children: [
                         const FaIcon(FontAwesomeIcons.paperPlane, size: 14),
                         const SizedBox(width: 10),
-                        Text(
-                          'SOLICITAR SAQUE PIX',
-                          style: GoogleFonts.cinzel(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                            letterSpacing: 0.8,
+                        Flexible(
+                          child: Text(
+                            'SOLICITAR SAQUE PIX CPF',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cinzel(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13,
+                              letterSpacing: 0.8,
+                            ),
                           ),
                         ),
                       ],
@@ -378,48 +464,5 @@ class _WalletWithdrawSheetState extends State<WalletWithdrawSheet> {
         ),
       ),
     );
-  }
-
-  Widget _buildPixTypeChip(String label, String type) {
-    final isSelected = _pixKeyType == type;
-    return InkWell(
-      onTap: () => setState(() => _pixKeyType = type),
-      borderRadius: BorderRadius.circular(10),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.verdeVale.withValues(alpha: 0.2) : Colors.white.withValues(alpha: 0.04),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: isSelected ? AppColors.verdeVale : Colors.white.withValues(alpha: 0.08),
-          ),
-        ),
-        child: Text(
-          label,
-          style: GoogleFonts.inter(
-            color: isSelected ? Colors.white : AppColors.cinzaMedio,
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
-  String _getPixKeyHint() {
-    switch (_pixKeyType) {
-      case 'CPF':
-        return 'Digite seu CPF (apenas números)';
-      case 'CNPJ':
-        return 'Digite o CNPJ (apenas números)';
-      case 'EMAIL':
-        return 'Digite seu e-mail cadastrado no Pix';
-      case 'TELEFONE':
-        return 'Digite seu celular com DDD (Ex: 11999998888)';
-      case 'CHAVE_ALEATORIA':
-      default:
-        return 'Cole sua chave Pix aleatória (EVP)';
-    }
   }
 }
