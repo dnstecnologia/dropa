@@ -37,6 +37,7 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   late EventModel _currentEvent;
   Future<Map<String, int>>? _statsFuture;
   bool _isSubscribed = false;
+  bool _isAuthenticated = false;
   bool _isLoading = false;
   bool _isDescriptionExpanded = false;
 
@@ -45,6 +46,8 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
     super.initState();
     _currentEvent = widget.event;
     _isSubscribed = widget.playerData['events']?[widget.event.id] != null;
+    _isAuthenticated =
+        widget.playerData.isNotEmpty && widget.playerData['name'] != null;
 
     if (widget.event.eventType == 'find_and_win') {
       _statsFuture = _getFindAndWinStats();
@@ -88,9 +91,13 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   }
 
   Future<void> _handleSubscription() async {
-    if (widget.playerData.isEmpty || widget.playerData['name'] == null) {
-      _showLoginRequiredDialog();
-      return;
+    if (!_isAuthenticated) {
+      final currentUser = await ParseUser.currentUser() as ParseUser?;
+      if (currentUser == null) {
+        if (mounted) _showLoginRequiredDialog();
+        return;
+      }
+      _isAuthenticated = true;
     }
 
     final confirmed = await _showSubscriptionConfirmationDialog();
@@ -286,16 +293,33 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
             ),
           ),
           ElevatedButton(
-            onPressed: () {
+            onPressed: () async {
               HapticFeedback.lightImpact();
               SoundService.playClick();
               Navigator.of(dialogContext).pop();
-              Navigator.push(
+              final loggedIn = await Navigator.push<bool>(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const oenigma_login_screen.LoginScreen(),
+                  builder: (context) => const oenigma_login_screen.LoginScreen(
+                    returnToCallerOnSuccess: true,
+                  ),
                 ),
               );
+              if (loggedIn == true && mounted) {
+                final user = await ParseUser.currentUser() as ParseUser?;
+                final eventsMap = user?.get<Map<String, dynamic>>('events');
+                final alreadySub = eventsMap?[widget.event.id] != null;
+                if (!mounted) return;
+                setState(() {
+                  _isAuthenticated = true;
+                  if (alreadySub) _isSubscribed = true;
+                });
+                if (alreadySub) {
+                  _onCtaPressed();
+                } else {
+                  await _handleSubscription();
+                }
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: AppColors.verdeVale,

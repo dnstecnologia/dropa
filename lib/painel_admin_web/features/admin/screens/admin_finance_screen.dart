@@ -3,11 +3,11 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/utils/web_download_helper.dart';
 import 'package:oenigma/core/widgets/admin_modal.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:universal_html/html.dart' as html;
 
 class AdminFinanceScreen extends StatefulWidget {
   const AdminFinanceScreen({super.key});
@@ -2110,12 +2110,11 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       );
 
       final bytes = await doc.save();
-      final blob = html.Blob([bytes], 'application/pdf');
-      final url = html.Url.createObjectUrlFromBlob(blob);
-      html.AnchorElement(href: url)
-        ..setAttribute('download', 'Relatorio_Financeiro_Enigma_${now.millisecondsSinceEpoch}.pdf')
-        ..click();
-      html.Url.revokeObjectUrl(url);
+      downloadBytesOnWeb(
+        bytes,
+        'Relatorio_Financeiro_Enigma_${now.millisecondsSinceEpoch}.pdf',
+        'application/pdf',
+      );
 
       if (context.mounted) {
         Navigator.pop(context);

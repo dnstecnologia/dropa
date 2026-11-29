@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 import 'package:oenigma/core/models/enigma_model.dart';
 import 'package:oenigma/core/models/event_model.dart';
@@ -111,9 +113,29 @@ class EventRepository {
     });
   }
 
-  Future<List<EnigmaModel>> getSafeEventEnigmas(String eventId) async {
+  Future<List<EnigmaModel>> getSafeEventEnigmas(
+    String eventId, {
+    double? latitude,
+    double? longitude,
+  }) async {
+    double? lat = latitude;
+    double? lng = longitude;
+
+    if ((lat == null || lng == null) && !kIsWeb) {
+      try {
+        final perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.always ||
+            perm == LocationPermission.whileInUse) {
+          final lastPos = await Geolocator.getLastKnownPosition();
+          lat = lastPos?.latitude;
+          lng = lastPos?.longitude;
+        }
+      } catch (_) {}
+    }
+
     final result = await callFunction('getSafeEventEnigmas', {
       'eventId': eventId,
+      if (lat != null && lng != null) ...{'latitude': lat, 'longitude': lng},
     });
     if (result.result is List) {
       return (result.result as List)

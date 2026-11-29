@@ -9,7 +9,9 @@ import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
-  const SignUpScreen({super.key});
+  final bool returnToCallerOnSuccess;
+
+  const SignUpScreen({super.key, this.returnToCallerOnSuccess = false});
 
   @override
   ConsumerState<SignUpScreen> createState() => _SignUpScreenState();
@@ -65,7 +67,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           );
         } else {
           SoundService.playSuccess();
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.returnToCallerOnSuccess) {
+            Navigator.of(context).pop(true);
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         }
         setState(() => _isLoading = false);
       }

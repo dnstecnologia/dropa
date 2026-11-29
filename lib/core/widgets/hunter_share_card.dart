@@ -1,9 +1,7 @@
-import 'dart:io' as io;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
@@ -76,19 +74,28 @@ class _HunterShareCardState extends State<HunterShareCard> {
 
       final shareText = '🏆 Acabei de desvendar um enigma em "${widget.eventTitle}" no app O Enigma! '
           '${widget.prizeWon > 0 ? "Ganhei R\$ ${widget.prizeWon.toStringAsFixed(2).replaceAll('.', ',')} reais em prêmio real! " : ""}'
-          'Baixe o app e dispute prêmios você também: https://darlanv13.github.io/oenigma';
+          'Baixe o app e dispute prêmios você também: https://dnstecnologia.github.io/oenigma';
 
       if (kIsWeb) {
-        await Share.share(shareText, subject: 'Conquista O Enigma');
+        await SharePlus.instance.share(
+          ShareParams(
+            text: shareText,
+            subject: 'Conquista O Enigma',
+          ),
+        );
       } else {
-        final tempDir = await getTemporaryDirectory();
-        final filePath = '${tempDir.path}/oenigma_conquista_${DateTime.now().millisecondsSinceEpoch}.png';
-        final file = io.File(filePath);
-        await file.writeAsBytes(imageBytes);
-
-        await Share.shareXFiles(
-          [XFile(filePath, mimeType: 'image/png')],
-          text: shareText,
+        await SharePlus.instance.share(
+          ShareParams(
+            files: [
+              XFile.fromData(
+                imageBytes,
+                name: 'oenigma_conquista_${DateTime.now().millisecondsSinceEpoch}.png',
+                mimeType: 'image/png',
+              ),
+            ],
+            text: shareText,
+            subject: 'Conquista O Enigma',
+          ),
         );
       }
 

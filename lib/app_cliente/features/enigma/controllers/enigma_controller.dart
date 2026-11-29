@@ -40,6 +40,8 @@ class EnigmaController extends ChangeNotifier {
   bool _hasGpsPermission = true;
   String? _gpsStatusMessage;
   double? _gpsAccuracy;
+  double? _lastKnownLat;
+  double? _lastKnownLng;
   bool _isOfflineMode = false;
   int _wrongAttempts = 0;
   bool _isBlocked = false;
@@ -150,6 +152,15 @@ class EnigmaController extends ChangeNotifier {
       final aClosed = a.status == 'closed' ? 1 : 0;
       final bClosed = b.status == 'closed' ? 1 : 0;
       if (aClosed != bClosed) return aClosed.compareTo(bClosed);
+
+      final aDist = a.approxDistanceMeters;
+      final bDist = b.approxDistanceMeters;
+      if (aDist != null && bDist != null && aDist != bDist) {
+        return aDist.compareTo(bDist);
+      }
+      if (aDist != null && bDist == null) return -1;
+      if (aDist == null && bDist != null) return 1;
+
       return a.order.compareTo(b.order);
     });
     return copy;
@@ -176,7 +187,11 @@ class EnigmaController extends ChangeNotifier {
   Future<void> refreshFindAndWinEnigmas() async {
     if (_disposed || isClassic) return;
     try {
-      final list = await _eventService.getSafeEventEnigmas(event.id);
+      final list = await _eventService.getSafeEventEnigmas(
+        event.id,
+        latitude: _lastKnownLat,
+        longitude: _lastKnownLng,
+      );
       if (_disposed || list.isEmpty) return;
       _findAndWinEnigmas = list;
       final updatedCurrent = list
@@ -733,6 +748,8 @@ class EnigmaController extends ChangeNotifier {
   }
 
   void _processPosition(Position currentLocation, [BuildContext? context]) {
+    _lastKnownLat = currentLocation.latitude;
+    _lastKnownLng = currentLocation.longitude;
     if (_currentEnigma.location == null) return;
 
     if (currentLocation.isMocked) {
@@ -1185,6 +1202,30 @@ class EnigmaController extends ChangeNotifier {
         SoundService.playError();
         final message = data['message'] ?? 'Ação falhou.';
         if (action == 'validateCode') onShake();
+
+        if (data['alreadyClaimed'] == true) {
+          _markCurrentChestClosed();
+          refreshFindAndWinEnigmas();
+          final nextOpen = orderedFindAndWinEnigmas
+              .where((e) => e.status != 'closed' && e.id != _currentEnigma.id)
+              .firstOrNull;
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(message),
+                backgroundColor: AppColors.amareloVale,
+                action: nextOpen != null
+                    ? SnackBarAction(
+                        label: 'PRÓXIMO BAÚ',
+                        textColor: Colors.black,
+                        onPressed: () => switchEnigma(nextOpen, context),
+                      )
+                    : null,
+              ),
+            );
+          }
+          return;
+        }
 
         if (data['attemptsUsed'] is num) {
           _wrongAttempts = (data['attemptsUsed'] as num).toInt();

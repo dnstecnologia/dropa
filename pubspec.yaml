@@ -42,7 +42,7 @@ dependencies:
   audioplayers: ^6.8.1
   qr_flutter: ^4.1.0
   pdf: ^3.12.0
-  universal_html: ^2.3.0
+  web: ^1.1.1
   flutter_markdown_plus: ^1.0.12
   flutter_image_compress: ^2.5.1
   pinput: ^6.0.2

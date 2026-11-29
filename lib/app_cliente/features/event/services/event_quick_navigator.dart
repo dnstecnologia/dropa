@@ -140,8 +140,16 @@ class EventQuickNavigator {
 
       if (!context.mounted) return;
 
-      final firstOpen =
-          enigmas.where((e) => e.status != 'closed').firstOrNull;
+      final openSorted = enigmas.where((e) => e.status != 'closed').toList()
+        ..sort((a, b) {
+          final da = a.approxDistanceMeters;
+          final db = b.approxDistanceMeters;
+          if (da != null && db != null && da != db) return da.compareTo(db);
+          if (da != null && db == null) return -1;
+          if (da == null && db != null) return 1;
+          return a.order.compareTo(b.order);
+        });
+      final firstOpen = openSorted.firstOrNull;
 
       if (enigmas.isNotEmpty && firstOpen != null) {
         final phase = PhaseModel(

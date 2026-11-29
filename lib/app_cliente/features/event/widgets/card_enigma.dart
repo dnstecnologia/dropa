@@ -263,6 +263,28 @@ class _CardEnigmaState extends State<CardEnigma> {
                                 ),
                               ),
                               const SizedBox(width: 8),
+                              if (!isTemporarilyBlocked &&
+                                  widget.enigma.approxDistanceLabel != null) ...[
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: AppColors.verdeVale.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    widget.enigma.approxDistanceLabel!,
+                                    style: GoogleFonts.orbitron(
+                                      color: AppColors.verdeVale,
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [

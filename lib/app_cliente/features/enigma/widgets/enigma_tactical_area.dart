@@ -11,6 +11,7 @@ import 'package:oenigma/app_cliente/features/enigma/widgets/enigma_dialogs.dart'
 import 'package:oenigma/app_cliente/features/enigma/widgets/map_radius_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/radar_widget.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/relic_corner_painter.dart';
+import 'package:oenigma/app_cliente/features/enigma/widgets/tactical_tools_onboarding_banner.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Área de Ação e Ferramentas Táticas: contextual por tipo de desafio.
@@ -75,6 +76,9 @@ class _EnigmaTacticalAreaState extends State<EnigmaTacticalArea> {
             _buildExpeditionTabSelector(isActionReady),
 
             const SizedBox(height: 16),
+
+            if (controller.selectedTacticalTab > 0)
+              const TacticalToolsOnboardingBanner(),
 
             // 3. Conteúdo da Aba Ativa
             AnimatedSwitcher(

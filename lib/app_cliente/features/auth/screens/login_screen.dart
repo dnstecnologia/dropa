@@ -11,7 +11,9 @@ import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:pinput/pinput.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
-  const LoginScreen({super.key});
+  final bool returnToCallerOnSuccess;
+
+  const LoginScreen({super.key, this.returnToCallerOnSuccess = false});
 
   @override
   ConsumerState<LoginScreen> createState() => _LoginScreenState();
@@ -56,7 +58,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
         } else {
           SoundService.playSuccess();
-          Navigator.of(context).popUntil((route) => route.isFirst);
+          if (widget.returnToCallerOnSuccess) {
+            Navigator.of(context).pop(true);
+          } else {
+            Navigator.of(context).popUntil((route) => route.isFirst);
+          }
         }
         setState(() => _isLoading = false);
       }
@@ -396,14 +402,22 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 GestureDetector(
                   onTap: _isLoading
                        ? null
-                      : () {
+                      : () async {
                           HapticFeedback.lightImpact();
                           SoundService.playClick();
-                          Navigator.of(context).push(
+                          final created = await Navigator.of(context).push<bool>(
                             MaterialPageRoute(
-                              builder: (context) => const SignUpScreen(),
+                              builder: (_) => SignUpScreen(
+                                returnToCallerOnSuccess:
+                                    widget.returnToCallerOnSuccess,
+                              ),
                             ),
                           );
+                          if (created == true &&
+                              widget.returnToCallerOnSuccess &&
+                              mounted) {
+                            Navigator.of(context).pop(true);
+                          }
                         },
                   child: Text(
                     "Criar conta",

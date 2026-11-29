@@ -321,7 +321,7 @@ class _AdminSecurityScreenState extends State<AdminSecurityScreen> {
                     vertical: 6,
                   ),
                   itemCount: logs.length,
-                  separatorBuilder: (_, __) =>
+                  separatorBuilder: (_, _) =>
                       const Divider(color: Colors.white10, height: 1),
                   itemBuilder: (context, index) {
                     final item = logs[index];

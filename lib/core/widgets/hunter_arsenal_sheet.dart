@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
+import 'package:oenigma/app_cliente/features/enigma/widgets/tactical_tools_onboarding_banner.dart';
 import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
@@ -343,6 +344,8 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
           ),
 
           const SizedBox(height: 16),
+
+          if (_catalog.isNotEmpty) const TacticalToolsOnboardingBanner(),
 
           // Lista de Ferramentas
           Expanded(

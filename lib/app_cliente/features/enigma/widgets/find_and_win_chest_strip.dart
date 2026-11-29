@@ -231,7 +231,9 @@ class FindAndWinChestStrip extends StatelessWidget {
                           child: Text(
                             isClosed
                                 ? 'OK'
-                                : 'R\$ ${enigma.prize.toStringAsFixed(0)}',
+                                : (enigma.approxDistanceLabel != null
+                                    ? 'R\$ ${enigma.prize.toStringAsFixed(0)} • ${enigma.approxDistanceLabel}'
+                                    : 'R\$ ${enigma.prize.toStringAsFixed(0)}'),
                             style: GoogleFonts.orbitron(
                               color: accent,
                               fontSize: 9,
@@ -635,7 +637,13 @@ class _TacticalChestTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${_typeLabel(enigma.type)} • ${enigma.difficulty} • R\$ ${currencyFormat.format(enigma.prize).trim()}',
+                    [
+                      _typeLabel(enigma.type),
+                      enigma.difficulty,
+                      'R\$ ${currencyFormat.format(enigma.prize).trim()}',
+                      if (!isClosed && enigma.approxDistanceLabel != null)
+                        enigma.approxDistanceLabel!,
+                    ].join(' • '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(

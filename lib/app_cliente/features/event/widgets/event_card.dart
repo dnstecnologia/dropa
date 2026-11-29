@@ -743,6 +743,22 @@ class _EventCardState extends ConsumerState<EventCard> {
                             ),
                           ),
                         ),
+                        if (!isTight &&
+                            isObjeto &&
+                            event.prizeImageUrl != null &&
+                            event.prizeImageUrl!.isNotEmpty) ...[
+                          const SizedBox(width: 4),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: CachedNetworkImage(
+                              imageUrl: event.prizeImageUrl!,
+                              width: 24,
+                              height: 24,
+                              fit: BoxFit.contain,
+                              errorWidget: (_, _, _) => const SizedBox.shrink(),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                     SizedBox(height: isTight ? 3 : 4),

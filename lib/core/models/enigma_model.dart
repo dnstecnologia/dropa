@@ -37,6 +37,8 @@ class EnigmaModel {
   final String radarCoords;
   final bool enableToolTimer;
   final bool enableFakeTargets;
+  final int? approxDistanceMeters;
+  final String? approxDistanceLabel;
 
   EnigmaModel({
     required this.id,
@@ -73,6 +75,8 @@ class EnigmaModel {
     this.radarCoords = '',
     this.enableToolTimer = true,
     this.enableFakeTargets = true,
+    this.approxDistanceMeters,
+    this.approxDistanceLabel,
   });
 
   EnigmaModel copyWith({
@@ -109,6 +113,8 @@ class EnigmaModel {
     String? radarCoords,
     bool? enableToolTimer,
     bool? enableFakeTargets,
+    int? approxDistanceMeters,
+    String? approxDistanceLabel,
   }) {
     return EnigmaModel(
       id: id ?? this.id,
@@ -144,6 +150,8 @@ class EnigmaModel {
       radarCoords: radarCoords ?? this.radarCoords,
       enableToolTimer: enableToolTimer ?? this.enableToolTimer,
       enableFakeTargets: enableFakeTargets ?? this.enableFakeTargets,
+      approxDistanceMeters: approxDistanceMeters ?? this.approxDistanceMeters,
+      approxDistanceLabel: approxDistanceLabel ?? this.approxDistanceLabel,
     );
   }
 
@@ -225,6 +233,8 @@ class EnigmaModel {
       radarCoords: map['radarCoords']?.toString() ?? '',
       enableToolTimer: map['enableToolTimer'] != null ? map['enableToolTimer'] == true : true,
       enableFakeTargets: map['enableFakeTargets'] != null ? map['enableFakeTargets'] == true : true,
+      approxDistanceMeters: (map['approxDistanceMeters'] as num?)?.toInt(),
+      approxDistanceLabel: map['approxDistanceLabel']?.toString(),
     );
   }
 
@@ -265,6 +275,8 @@ class EnigmaModel {
       'radarCoords': radarCoords,
       'enableToolTimer': enableToolTimer,
       'enableFakeTargets': enableFakeTargets,
+      'approxDistanceMeters': approxDistanceMeters,
+      'approxDistanceLabel': approxDistanceLabel,
     };
   }
 }

@@ -117,7 +117,15 @@ class _LobbyFindEndWinScreenState extends ConsumerState<LobbyFindEndWinScreen>
 
   @override
   Widget build(BuildContext context) {
-    final openEnigmas = _enigmas.where((e) => e.status != 'closed').toList();
+    final openEnigmas = _enigmas.where((e) => e.status != 'closed').toList()
+      ..sort((a, b) {
+        final da = a.approxDistanceMeters;
+        final db = b.approxDistanceMeters;
+        if (da != null && db != null && da != db) return da.compareTo(db);
+        if (da != null && db == null) return -1;
+        if (da == null && db != null) return 1;
+        return a.order.compareTo(b.order);
+      });
     final recentClosedEnigmas = _enigmas.where((e) {
       if (e.status != 'closed' || e.closedAt == null) return false;
       return DateTime.now().difference(e.closedAt!).inMinutes < 15;

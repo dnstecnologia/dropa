@@ -1,19 +1,20 @@
 // Parse Cloud Code for Back4App
 // Write your cloud functions here.
 const financialService = require('./financial_service.js');
-
-function parseMoney(value) {
-  if (value === undefined || value === null) return 0.0;
-  if (typeof value === 'number') return isNaN(value) ? 0.0 : value;
-  let clean = String(value).replace('R$', '').replace(/\s/g, '').trim();
-  if (clean.includes(',') && clean.includes('.')) {
-    clean = clean.replace(/\./g, '').replace(',', '.');
-  } else if (clean.includes(',')) {
-    clean = clean.replace(',', '.');
-  }
-  const parsed = parseFloat(clean);
-  return isNaN(parsed) ? 0.0 : parsed;
-}
+const {
+  parseMoney,
+  normalizeAnswer,
+  getLeagueByXP,
+  generateClaimToken,
+  buildPrivateAcl,
+  createPrivateTransaction,
+  validateEventSubscription,
+  validateWithdrawalAmount,
+  sanitizeEnigmaJson,
+  sanitizeEnigmaObject,
+  maskLockedHintJson,
+  formatApproxDistanceBucket,
+} = require('./security_helpers.js');
 
 require('./admin.js');
 
@@ -350,12 +351,19 @@ Parse.Cloud.define("getUserTransactions", async (request) => {
 });
 
 Parse.Cloud.define("getSafeEventEnigmas", async (request) => {
-  const { eventId } = request.params;
+  const { eventId, latitude, longitude } = request.params;
   const user = request.user;
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "User not authenticated.");
   if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
 
   try {
+    let userGeo = null;
+    const latNum = latitude !== undefined && latitude !== null ? Number(latitude) : NaN;
+    const lngNum = longitude !== undefined && longitude !== null ? Number(longitude) : NaN;
+    if (Number.isFinite(latNum) && Number.isFinite(lngNum)) {
+      userGeo = new Parse.GeoPoint({ latitude: latNum, longitude: lngNum });
+    }
+
     const Enigma = Parse.Object.extend("Enigma");
     const Event = Parse.Object.extend("Event");
     const eventPointer = new Event();
@@ -384,13 +392,19 @@ Parse.Cloud.define("getSafeEventEnigmas", async (request) => {
       if (json.closedAt && json.closedAt.iso) {
         json.closedAt = json.closedAt.iso;
       }
+
+      if (userGeo) {
+        const targetGeo = e.get("location");
+        if (targetGeo && typeof targetGeo.kilometersTo === "function") {
+          const km = userGeo.kilometersTo(targetGeo);
+          const bucket = formatApproxDistanceBucket(km);
+          json.approxDistanceMeters = bucket.approxDistanceMeters;
+          json.approxDistanceLabel = bucket.approxDistanceLabel;
+        }
+      }
+
       // Blindagem de Payload SecOps: NUNCA envia resposta nem coordenadas exatas
-      delete json.code;
-      delete json.acceptedAnswers;
-      delete json.compassCoords;
-      delete json.arCoords;
-      delete json.mapCoords;
-      delete json.radarCoords;
+      sanitizeEnigmaJson(json);
       return json;
     });
   } catch (error) {
@@ -449,11 +463,7 @@ Parse.Cloud.define("getEnigmaHints", async (request) => {
       json.price = price;
       // SecOps Zero Trust: se nao foi comprada e tem custo, oculta TODO o segredo
       if (!isPurchased && price > 0) {
-        json.title = `Pergaminho #${seqOrder}`;
-        json.data = null;
-        json.text = null;
-        json.contentUrl = null;
-        json.description = "Pista bloqueada. Adquira para desvendar este segredo.";
+        maskLockedHintJson(json, seqOrder);
       }
       return json;
     });
@@ -505,25 +515,60 @@ Parse.Cloud.define("subscribeToEvent", async (request) => {
   if (!eventId) throw new Parse.Error(Parse.Error.INVALID_QUERY, "eventId is required.");
 
   try {
+    await user.fetch({ useMasterKey: true });
+
     const Event = Parse.Object.extend("Event");
     const query = new Parse.Query(Event);
     const event = await query.get(eventId, { useMasterKey: true });
 
-    let userEvents = user.get("events") || {};
-    if (userEvents[eventId]) {
+    const { alreadySubscribed, ticketPrice, currentBalance } = validateEventSubscription(
+      Parse,
+      event,
+      user,
+      eventId
+    );
+    if (alreadySubscribed) {
       return { success: true, alreadySubscribed: true };
     }
 
-    userEvents[eventId] = { currentPhase: 1, currentEnigma: 1, hintsPurchased: [] };
-    user.set("events", userEvents);
+    const userEvents = user.get("events") || {};
+    let newBalance = currentBalance;
+    if (ticketPrice > 0) {
+      newBalance = Number((currentBalance - ticketPrice).toFixed(2));
+      user.set("balance", newBalance);
+    }
 
+    userEvents[eventId] = {
+      currentPhase: 1,
+      currentEnigma: 1,
+      hintsPurchased: [],
+      ticketPricePaid: ticketPrice,
+      subscribedAt: new Date().toISOString(),
+    };
+    user.set("events", userEvents);
     await user.save(null, { useMasterKey: true });
+
+    if (ticketPrice > 0) {
+      await createPrivateTransaction(Parse, {
+        user,
+        type: "ticket",
+        amount: ticketPrice,
+        description: `Inscrição: ${event.get("name") || event.get("title") || "Evento"}`,
+        extra: { eventId },
+      });
+    }
 
     event.increment("playerCount");
     await event.save(null, { useMasterKey: true });
 
-    return { success: true, alreadySubscribed: false };
+    return {
+      success: true,
+      alreadySubscribed: false,
+      ticketPricePaid: ticketPrice,
+      newBalance,
+    };
   } catch (error) {
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, error.message);
   }
 });
@@ -627,9 +672,7 @@ Parse.Cloud.define("getSafeEnigmaData", async (request) => {
     const safePayload = enigma.toJSON();
     safePayload.id = enigma.id;
 
-    delete safePayload.code;
-    delete safePayload.acceptedAnswers;
-    delete safePayload.compassCoords;
+    sanitizeEnigmaJson(safePayload);
     delete safePayload.createdAt;
     delete safePayload.updatedAt;
 
@@ -639,25 +682,6 @@ Parse.Cloud.define("getSafeEnigmaData", async (request) => {
   }
 });
 
-function normalizeAnswer(str) {
-  if (str === undefined || str === null) return "";
-  return String(str)
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function getLeagueByXP(xp) {
-  if (xp >= 6001) return 'Lenda';
-  if (xp >= 3001) return 'Diamante';
-  if (xp >= 1501) return 'Ouro';
-  if (xp >= 501) return 'Prata';
-  return 'Bronze';
-}
-
 Parse.Cloud.define("handleEnigmaAction", async (request) => {
   const { action, eventId, phaseOrder, enigmaId, answer, code, toolType, hintId } = request.params;
   const user = request.user;
@@ -665,6 +689,8 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
   if (!action) throw new Parse.Error(Parse.Error.INVALID_QUERY, "action is required.");
 
   try {
+    await user.fetch({ useMasterKey: true });
+
     let userEvents = user.get("events") || {};
     let eventProgress = userEvents[eventId] || {};
     let hintsPurchased = eventProgress.hintsPurchased || [];
@@ -688,18 +714,13 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
       user.set("events", userEvents);
       await user.save(null, { useMasterKey: true });
 
-      try {
-        const Transaction = Parse.Object.extend("Transaction");
-        const tx = new Transaction();
-        tx.set("type", "tool");
-        tx.set("amount", skipCost);
-        tx.set("description", "Pular Penalidade de Cooldown (R$ 1,99)");
-        tx.set("status", "completed");
-        tx.set("user", user);
-        await tx.save(null, { useMasterKey: true });
-      } catch (txErr) {
-        console.error("Erro ao registrar transação de pular cooldown:", txErr);
-      }
+      await createPrivateTransaction(Parse, {
+        user,
+        type: "tool",
+        amount: skipCost,
+        description: "Pular Penalidade de Cooldown (R$ 1,99)",
+        extra: { eventId, enigmaId },
+      });
 
       return {
         success: true,
@@ -889,16 +910,13 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
 
       if (cost > 0) {
         user.set("balance", Number((balance - cost).toFixed(2)));
-        try {
-          const Transaction = Parse.Object.extend("Transaction");
-          const tx = new Transaction();
-          tx.set("type", "hint");
-          tx.set("amount", cost);
-          tx.set("description", `Dica: ${hintObj.get("title") || enigma.get("title") || "Enigma"}`);
-          tx.set("status", "completed");
-          tx.set("user", user);
-          await tx.save(null, { useMasterKey: true });
-        } catch (_) {}
+        await createPrivateTransaction(Parse, {
+          user,
+          type: "hint",
+          amount: cost,
+          description: `Dica: ${hintObj.get("title") || enigma.get("title") || "Enigma"}`,
+          extra: { eventId, enigmaId, hintId: hintObj.id },
+        });
       }
 
       const hint = {
@@ -1033,6 +1051,15 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
       user.set("events", userEvents);
       await user.save(null, { useMasterKey: true });
 
+      const toolLabel = toolType === 'ar' ? 'Visão AR' : (toolType === 'radar' ? 'Radar Sonar' : 'Mapa Tático');
+      await createPrivateTransaction(Parse, {
+        user,
+        type: "tool",
+        amount: cost,
+        description: `Ferramenta: ${toolLabel} (${enigma.get("title") || "Enigma"})`,
+        extra: { eventId, enigmaId, toolType },
+      });
+
       return {
         success: true,
         message: "Ferramenta comprada com sucesso. Disponível por 15 minutos de uso ativo.",
@@ -1123,49 +1150,75 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
         const eventType = eventObj.get("eventType") || 'classic';
 
         if (eventType === 'find_and_win') {
-          const enigmaPrize = parseMoney(enigma.get("prize"));
+          const alreadySolvedList = Array.isArray(eventProgress.solvedEnigmas) ? eventProgress.solvedEnigmas : [];
+          if (alreadySolvedList.includes(enigmaId) || enigma.get("status") === "closed" || enigma.get("winnerId")) {
+            return {
+              success: false,
+              alreadyClaimed: true,
+              message: "Este baú já foi saqueado por outro caçador!"
+            };
+          }
+
+          // Lock concorrente: grava claimToken + winnerId primeiro e valida no banco antes de creditar prêmio
+          const claimToken = generateClaimToken(user.id);
+          enigma.set("status", "closed");
+          enigma.set("closedAt", new Date());
+          enigma.set("winnerId", user.id);
+          enigma.set("winnerName", user.get("name") || user.get("username") || "Explorador");
+          enigma.set("claimToken", claimToken);
+          enigma.increment("solveCount");
+          await enigma.save(null, { useMasterKey: true });
+
+          const freshEnigma = await new Parse.Query(Enigma).get(enigmaId, { useMasterKey: true });
+          if (freshEnigma.get("winnerId") !== user.id || freshEnigma.get("claimToken") !== claimToken) {
+            return {
+              success: false,
+              alreadyClaimed: true,
+              message: "Outro caçador validou este baú instantes antes!"
+            };
+          }
+
+          await user.fetch({ useMasterKey: true });
+          const freshUserEvents = user.get("events") || {};
+          const freshEventProgress = freshUserEvents[eventId] || {};
+          const enigmaPrize = parseMoney(freshEnigma.get("prize"));
           const currentBalance = parseMoney(user.get("balance"));
           const newBalance = Number((currentBalance + enigmaPrize).toFixed(2));
           user.set("balance", newBalance);
 
           let currentXP = user.get("xp") || 0;
-          currentXP += 50; 
+          currentXP += 50;
           user.set("xp", currentXP);
           user.set("league", getLeagueByXP(currentXP));
 
-          enigma.set("status", "closed");
-          enigma.set("closedAt", new Date());
-          enigma.increment("solveCount");
-          await enigma.save(null, { useMasterKey: true });
-
-          let solvedEnigmas = eventProgress.solvedEnigmas || [];
-          solvedEnigmas.push(enigmaId);
-          eventProgress.solvedEnigmas = solvedEnigmas;
-          userEvents[eventId] = eventProgress;
-          user.set("events", userEvents);
-
-          if (enigmaPrize > 0) {
-            try {
-              const Transaction = Parse.Object.extend("Transaction");
-              const tx = new Transaction();
-              tx.set("type", "prize");
-              tx.set("amount", enigmaPrize);
-              tx.set("description", "Recompensa Baú - " + (enigma.get("instruction") || enigma.get("title") || "Find & Win"));
-              tx.set("status", "completed");
-              tx.set("user", user);
-              await tx.save(null, { useMasterKey: true });
-            } catch (txErr) {
-              console.error("Erro ao registrar transação de prêmio Find & Win:", txErr);
-            }
+          let solvedEnigmas = Array.isArray(freshEventProgress.solvedEnigmas) ? freshEventProgress.solvedEnigmas : [];
+          if (!solvedEnigmas.includes(enigmaId)) {
+            solvedEnigmas.push(enigmaId);
           }
+          freshEventProgress.solvedEnigmas = solvedEnigmas;
+          if (freshEventProgress.wrongAttempts && freshEventProgress.wrongAttempts[enigmaId]) {
+            delete freshEventProgress.wrongAttempts[enigmaId];
+          }
+          freshUserEvents[eventId] = freshEventProgress;
+          user.set("events", freshUserEvents);
 
           await user.save(null, { useMasterKey: true });
+
+          if (enigmaPrize > 0) {
+            await createPrivateTransaction(Parse, {
+              user,
+              type: "prize",
+              amount: enigmaPrize,
+              description: "Recompensa Baú - " + (freshEnigma.get("instruction") || freshEnigma.get("title") || "Find & Win"),
+              extra: { eventId, enigmaId },
+            });
+          }
 
           return {
             success: true,
             message: "Resposta Correta! Recompensa instantânea creditada.",
             nextStep: {
-              type: 'find_and_win_complete', 
+              type: 'find_and_win_complete',
               prizeWon: enigmaPrize,
               enigmaData: {}
             }
@@ -1275,6 +1328,20 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
               // ===============================================================
               // ÚLTIMA FASE CONCLUÍDA - REGRA DE PREMIAÇÃO EXCLUSIVA DO PRIMEIRO
               // ===============================================================
+              if (eventProgress.isCompleted === true) {
+                const existingWinnerName = eventObj.get("winnerName") || "Outro explorador";
+                return {
+                  success: true,
+                  message: "Você já concluiu todas as fases deste evento.",
+                  nextStep: {
+                    type: 'event_complete',
+                    isWinner: eventObj.get("winnerId") === user.id,
+                    prizeWon: 0.0,
+                    winnerName: existingWinnerName
+                  }
+                };
+              }
+
               const existingWinnerId = eventObj.get("winnerId");
               const isEventClosed = eventObj.get("status") === "closed";
 
@@ -1286,14 +1353,29 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
               userEvents[eventId] = eventProgress;
               user.set("events", userEvents);
 
+              let claimedFirstPlace = false;
               if (!existingWinnerId && !isEventClosed) {
-                // 1º LUGAR VENCEDOR
+                const claimToken = generateClaimToken(user.id);
                 eventObj.set("winnerId", user.id);
                 eventObj.set("winnerName", user.get("name") || user.get("username") || "Explorador");
                 eventObj.set("winnerPhotoURL", user.get("photoURL") || null);
+                eventObj.set("winnerClaimToken", claimToken);
                 eventObj.set("status", "closed");
                 eventObj.set("completedAt", new Date());
                 await eventObj.save(null, { useMasterKey: true });
+
+                const freshEvent = await new Parse.Query(Event).get(eventId, { useMasterKey: true });
+                if (freshEvent.get("winnerId") === user.id && freshEvent.get("winnerClaimToken") === claimToken) {
+                  claimedFirstPlace = true;
+                }
+              }
+
+              if (claimedFirstPlace) {
+                // 1º LUGAR VENCEDOR VERIFICADO ATOMICAMENTE
+                await user.fetch({ useMasterKey: true });
+                const freshEvents = user.get("events") || {};
+                freshEvents[eventId] = eventProgress;
+                user.set("events", freshEvents);
 
                 const currentBalance = parseMoney(user.get("balance"));
                 const newBalance = Number((currentBalance + prizePool).toFixed(2));
@@ -1306,25 +1388,22 @@ Parse.Cloud.define("handleEnigmaAction", async (request) => {
                 user.set("league", getLeagueByXP(currentXP));
 
                 let winnerEvents = user.get("winnerEvents") || [];
-                winnerEvents.push(eventId);
+                if (!winnerEvents.includes(eventId)) {
+                  winnerEvents.push(eventId);
+                }
                 user.set("winnerEvents", winnerEvents);
 
-                if (prizePool > 0) {
-                  try {
-                    const Transaction = Parse.Object.extend("Transaction");
-                    const tx = new Transaction();
-                    tx.set("type", "prize");
-                    tx.set("amount", prizePool);
-                    tx.set("description", "Prêmio 1º Lugar - " + (eventObj.get("name") || eventObj.get("title") || "Classic"));
-                    tx.set("status", "completed");
-                    tx.set("user", user);
-                    await tx.save(null, { useMasterKey: true });
-                  } catch (txErr) {
-                    console.error("Erro ao registrar transação de prêmio Classic:", txErr);
-                  }
-                }
-
                 await user.save(null, { useMasterKey: true });
+
+                if (prizePool > 0) {
+                  await createPrivateTransaction(Parse, {
+                    user,
+                    type: "prize",
+                    amount: prizePool,
+                    description: "Prêmio 1º Lugar - " + (eventObj.get("name") || eventObj.get("title") || "Classic"),
+                    extra: { eventId },
+                  });
+                }
 
                 return {
                   success: true,
@@ -1422,9 +1501,7 @@ Parse.Cloud.afterFind("Enigma", (request) => {
         (!enigma.get("creatorId") && !enigma.get("ownerId") && !enigma.get("tenantId"))
       );
       if (!owns) {
-        enigma.unset("code");
-        enigma.unset("acceptedAnswers");
-        enigma.unset("compassCoords");
+        sanitizeEnigmaObject(enigma);
       }
     });
   }
@@ -1611,31 +1688,28 @@ Parse.Cloud.define("requestWithdrawal", async (request) => {
   const user = request.user;
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Usuário não autenticado.");
   const { amount, pixKey, pixKeyType } = request.params;
-  const numAmount = parseMoney(amount);
 
-  if (!numAmount || numAmount <= 0) {
-    throw new Parse.Error(Parse.Error.INVALID_QUERY, "Valor de saque inválido.");
-  }
   if (!pixKey || typeof pixKey !== 'string' || pixKey.trim().length === 0) {
     throw new Parse.Error(Parse.Error.INVALID_QUERY, "Chave Pix é obrigatória.");
   }
 
+  let balanceDebited = false;
+  let previousBalance = 0;
+
   try {
     await user.fetch({ useMasterKey: true });
-    const currentBalance = parseMoney(user.get("balance"));
-    if (currentBalance < numAmount) {
-      throw new Parse.Error(Parse.Error.VALIDATION_ERROR, "Saldo insuficiente para o saque solicitado.");
-    }
+    previousBalance = parseMoney(user.get("balance"));
+    const numAmount = validateWithdrawalAmount(Parse, amount, previousBalance, 5.0);
 
     // Debita o saldo imediatamente para evitar saques simultâneos
-    const newBalance = Number((currentBalance - numAmount).toFixed(2));
+    const newBalance = Number((previousBalance - numAmount).toFixed(2));
     user.set("balance", newBalance);
     await user.save(null, { useMasterKey: true });
+    balanceDebited = true;
 
     const userName = user.get("name") || user.get("username") || "Jogador";
     const userEmail = user.get("email") || "";
 
-    // Cria registro na classe Withdrawal com leitura pública (para o painel admin carregar sem bloqueio de ACL)
     const Withdrawal = Parse.Object.extend("Withdrawal");
     const withdrawal = new Withdrawal();
     withdrawal.set("amount", numAmount);
@@ -1645,37 +1719,23 @@ Parse.Cloud.define("requestWithdrawal", async (request) => {
     withdrawal.set("user", user);
     withdrawal.set("userName", userName);
     withdrawal.set("userEmail", userEmail);
-
-    // Define ACL estritamente privada: apenas o próprio usuário e Master Key têm acesso
-    const acl = new Parse.ACL();
-    acl.setPublicReadAccess(false);
-    acl.setPublicWriteAccess(false);
-    acl.setReadAccess(user.id, true);
-    acl.setWriteAccess(user.id, false);
-    withdrawal.setACL(acl);
+    withdrawal.setACL(buildPrivateAcl(Parse, user.id));
 
     await withdrawal.save(null, { useMasterKey: true });
 
-    // Registra na Transaction para extrato unificado
-    const Transaction = Parse.Object.extend("Transaction");
-    const tx = new Transaction();
-    tx.set("type", "withdrawal");
-    tx.set("amount", numAmount);
-    tx.set("status", "pending");
-    tx.set("user", user);
-    tx.set("withdrawalId", withdrawal.id);
-    tx.set("pixKey", pixKey.trim());
-    tx.set("pixKeyType", pixKeyType || "CHAVE_ALEATORIA");
-    tx.set("description", `Saque Pix para ${pixKey.trim()}`);
-
-    const txAcl = new Parse.ACL();
-    txAcl.setPublicReadAccess(false);
-    txAcl.setPublicWriteAccess(false);
-    txAcl.setReadAccess(user.id, true);
-    txAcl.setWriteAccess(user.id, false);
-    tx.setACL(txAcl);
-
-    await tx.save(null, { useMasterKey: true });
+    await createPrivateTransaction(Parse, {
+      user,
+      type: "withdrawal",
+      amount: numAmount,
+      status: "pending",
+      description: `Saque Pix para ${pixKey.trim()}`,
+      extra: {
+        withdrawalId: withdrawal.id,
+        pixKey: pixKey.trim(),
+        pixKeyType: pixKeyType || "CHAVE_ALEATORIA",
+      },
+      throwOnError: true,
+    });
 
     console.log(`[requestWithdrawal] Saque solicitado: R$ ${numAmount} por ${userName} (${user.id}). Novo saldo: R$ ${newBalance}`);
 
@@ -1686,10 +1746,25 @@ Parse.Cloud.define("requestWithdrawal", async (request) => {
       newBalance: newBalance
     };
   } catch (error) {
+    if (balanceDebited) {
+      try {
+        await user.fetch({ useMasterKey: true });
+        user.set("balance", Number((parseMoney(user.get("balance")) + validateRollbackDelta(amount)).toFixed(2)));
+        await user.save(null, { useMasterKey: true });
+      } catch (rollbackErr) {
+        console.error("[requestWithdrawal Rollback Error]", rollbackErr);
+      }
+    }
     console.error("[requestWithdrawal Error]", error);
+    if (error instanceof Parse.Error) throw error;
     throw new Parse.Error(Parse.Error.INTERNAL_SERVER_ERROR, "Erro ao solicitar saque: " + error.message);
   }
 });
+
+function validateRollbackDelta(rawAmount) {
+  const num = parseMoney(rawAmount);
+  return Number.isFinite(num) && num > 0 ? num : 0;
+}
 
 // -----------------------------------------------------------------------------
 // SISTEMA DE INDICAÇÃO & CONVITES (Viral Loop Gamificado)
@@ -1700,17 +1775,26 @@ Parse.Cloud.define("applyReferralCode", async (request) => {
   if (!user) throw new Parse.Error(Parse.Error.INVALID_SESSION_TOKEN, "Usuário não autenticado.");
   if (!referralCode) throw new Parse.Error(Parse.Error.INVALID_QUERY, "Código de indicação é obrigatório.");
 
+  await user.fetch({ useMasterKey: true });
   if (user.get("referredBy")) {
     throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Você já utilizou um código de indicação anteriormente.");
   }
 
   const cleanCode = String(referralCode).trim().toUpperCase();
-  const rawId = cleanCode.startsWith("ENIGMA-") ? cleanCode.replace("ENIGMA-", "") : cleanCode;
+  const normalizedCode = cleanCode.startsWith("ENIGMA-") ? cleanCode : `ENIGMA-${cleanCode}`;
+  const rawId = normalizedCode.replace("ENIGMA-", "");
 
-  // Busca o usuário que indicou pelo ID ou prefixo do ID
-  const userQuery = new Parse.Query(Parse.User);
-  const allUsers = await userQuery.find({ useMasterKey: true });
-  const referrer = allUsers.find(u => u.id.toUpperCase() === rawId || u.id.toUpperCase().startsWith(rawId));
+  let referrer = await new Parse.Query(Parse.User)
+    .equalTo("referralCode", normalizedCode)
+    .first({ useMasterKey: true });
+
+  if (!referrer) {
+    const userQuery = new Parse.Query(Parse.User);
+    userQuery.descending("createdAt");
+    userQuery.limit(1000);
+    const recentUsers = await userQuery.find({ useMasterKey: true });
+    referrer = recentUsers.find(u => u.id.toUpperCase() === rawId || u.id.toUpperCase().startsWith(rawId));
+  }
 
   if (!referrer) {
     throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, "Código de indicação não encontrado ou inválido.");
@@ -1720,44 +1804,45 @@ Parse.Cloud.define("applyReferralCode", async (request) => {
     throw new Parse.Error(Parse.Error.SCRIPT_FAILED, "Você não pode indicar a si mesmo!");
   }
 
+  // Persiste código indexado no indicador para próximas consultas O(1)
+  if (!referrer.get("referralCode")) {
+    referrer.set("referralCode", `ENIGMA-${referrer.id.substring(0, 6).toUpperCase()}`);
+  }
+
   // Bônus de boas-vindas: R$ 2,00 para o novo usuário e R$ 2,00 para quem indicou
   const bonusAmount = 2.0;
 
   const currentRefereeBalance = parseMoney(user.get("balance"));
   user.set("balance", Number((currentRefereeBalance + bonusAmount).toFixed(2)));
   user.set("referredBy", referrer.id);
-  let refereeXp = user.get("xp") || 0;
+  const refereeXp = user.get("xp") || 0;
   user.set("xp", refereeXp + 50);
   await user.save(null, { useMasterKey: true });
 
+  await referrer.fetch({ useMasterKey: true });
   const currentReferrerBalance = parseMoney(referrer.get("balance"));
   referrer.set("balance", Number((currentReferrerBalance + bonusAmount).toFixed(2)));
-  let referrerXp = referrer.get("xp") || 0;
+  const referrerXp = referrer.get("xp") || 0;
   referrer.set("xp", referrerXp + 50);
-  let referralsCount = referrer.get("referralsCount") || 0;
+  const referralsCount = referrer.get("referralsCount") || 0;
   referrer.set("referralsCount", referralsCount + 1);
   await referrer.save(null, { useMasterKey: true });
 
-  try {
-    const Transaction = Parse.Object.extend("Transaction");
-    const tx1 = new Transaction();
-    tx1.set("type", "bonus");
-    tx1.set("amount", bonusAmount);
-    tx1.set("description", `Bônus Convite de Amigo (${cleanCode})`);
-    tx1.set("status", "completed");
-    tx1.set("user", user);
-    await tx1.save(null, { useMasterKey: true });
+  await createPrivateTransaction(Parse, {
+    user,
+    type: "bonus",
+    amount: bonusAmount,
+    description: `Bônus Convite de Amigo (${normalizedCode})`,
+    extra: { referrerId: referrer.id },
+  });
 
-    const tx2 = new Transaction();
-    tx2.set("type", "bonus");
-    tx2.set("amount", bonusAmount);
-    tx2.set("description", `Bônus por Indicar Amigo (${user.get("name") || "Novo Jogador"})`);
-    tx2.set("status", "completed");
-    tx2.set("user", referrer);
-    await tx2.save(null, { useMasterKey: true });
-  } catch (txErr) {
-    console.error("Erro ao registrar transações de indicação:", txErr);
-  }
+  await createPrivateTransaction(Parse, {
+    user: referrer,
+    type: "bonus",
+    amount: bonusAmount,
+    description: `Bônus por Indicar Amigo (${user.get("name") || "Novo Jogador"})`,
+    extra: { refereeId: user.id },
+  });
 
   return {
     success: true,

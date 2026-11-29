@@ -1458,8 +1458,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     SoundService.playClick();
-                    final text = '🏆 Venha caçar tesouros reais comigo no app O Enigma! Use meu código $inviteCode e ganhe R\$ 2,00 de saldo inicial: https://darlanv13.github.io/oenigma';
-                    Share.share(text);
+                    final text = '🏆 Venha caçar tesouros reais comigo no app O Enigma! Use meu código $inviteCode e ganhe R\$ 2,00 de saldo inicial: https://dnstecnologia.github.io/oenigma';
+                    SharePlus.instance.share(ShareParams(text: text));
                   },
                   icon: const FaIcon(FontAwesomeIcons.whatsapp, size: 14, color: Colors.white),
                   label: Text(
@@ -1505,6 +1505,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _openEnterReferralSheet(ParseUser user) {
     SoundService.playOpen();
+    final messenger = ScaffoldMessenger.of(context);
     final controller = TextEditingController();
     bool isSubmitting = false;
 
@@ -1517,7 +1518,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       ),
       builder: (ctx) {
         return StatefulBuilder(
-          builder: (context, setSheetState) {
+          builder: (_, setSheetState) {
             return Padding(
               padding: EdgeInsets.only(
                 left: 20,
@@ -1603,38 +1604,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   await user.fetch();
                                   if (mounted) setState(() {});
                                   if (ctx.mounted) Navigator.of(ctx).pop();
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(data['message'] ?? 'Bônus resgatado com sucesso!'),
-                                        backgroundColor: AppColors.verdeVale,
-                                        behavior: SnackBarBehavior.floating,
-                                      ),
-                                    );
-                                  }
+                                  messenger.showSnackBar(
+                                    SnackBar(
+                                      content: Text(data['message'] ?? 'Bônus resgatado com sucesso!'),
+                                      backgroundColor: AppColors.verdeVale,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
                                   return;
                                 }
                               }
                               final err = res.error?.message ?? 'Código inválido.';
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(err),
-                                    backgroundColor: AppColors.danger,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              }
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text(err),
+                                  backgroundColor: AppColors.danger,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
                             } catch (e) {
-                              if (mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text('Erro: $e'),
-                                    backgroundColor: AppColors.danger,
-                                    behavior: SnackBarBehavior.floating,
-                                  ),
-                                );
-                              }
+                              messenger.showSnackBar(
+                                SnackBar(
+                                  content: Text('Erro: $e'),
+                                  backgroundColor: AppColors.danger,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
                             } finally {
                               if (ctx.mounted) setSheetState(() => isSubmitting = false);
                             }
