@@ -125,7 +125,7 @@ class _CreatorEventsScreenState extends ConsumerState<CreatorEventsScreen> {
       body: Column(
         children: [
           StudioGlassHeader(
-            title: 'STUDIO CREATOR',
+            title: 'DROPA STUDIO',
             badgeLabel: 'FORJA DE EXPEDIÇÕES',
             badgeIcon: FontAwesomeIcons.compassDrafting,
             badgeColor: AppColors.amareloVale,

@@ -1226,7 +1226,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
               onPressed: () {
                 HapticFeedback.lightImpact();
                 final text =
-                    'Venha caçar tesouros reais comigo no O Enigma! Cadastre-se pelo meu link e ganhe R\$ 2,00 de bônus inicial: $inviteUrl';
+                    'Venha caçar tesouros reais comigo no Dropa! Cadastre-se pelo meu link e ganhe R\$ 2,00 de bônus inicial: $inviteUrl';
                 SharePlus.instance.share(ShareParams(text: text));
               },
               icon: const FaIcon(FontAwesomeIcons.shareNodes, size: 13, color: Colors.white),

@@ -38,7 +38,8 @@ class CreatorAuthWrapper extends ConsumerWidget {
               const OEnigmaAdminLogo(
                 size: LogoSize.hero,
                 isVertical: true,
-                customSubtitle: 'STUDIO CREATOR MOBILE',
+                badgeLabel: 'STUDIO',
+                customSubtitle: 'DROPA STUDIO',
               ),
               const SizedBox(height: 28),
               const CircularProgressIndicator(color: AppColors.amareloVale),

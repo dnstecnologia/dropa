@@ -20,7 +20,7 @@ class StudioCreatorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'O Enigma • Studio Creator',
+      title: 'Dropa Studio',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,

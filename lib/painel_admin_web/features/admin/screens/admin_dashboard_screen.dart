@@ -44,7 +44,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             CircularProgressIndicator(color: AppColors.verdeVale),
             SizedBox(height: 16),
             Text(
-              'Sincronizando dados táticos do Enigma...',
+              'Sincronizando dados táticos do Dropa...',
               style: TextStyle(color: AppColors.cinzaMedio, fontSize: 14),
             ),
           ],
@@ -127,7 +127,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               color: AppColors.verdeVale,
               title: 'Nenhuma Caçada Ativa no Momento',
               message:
-                  'Não há eventos com status aberto no servidor. Revise a fila de moderação ou aguarde publicação pelo Studio Creator.',
+                  'Não há eventos com status aberto no servidor. Revise a fila de moderação ou aguarde publicação pelo Dropa Studio.',
               actionLabel: 'Moderar Eventos',
               onAction: () => widget.onNavigateTab?.call(1),
             ),
@@ -246,7 +246,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    'Monitoramento operacional do ecossistema O Enigma • Atualizado às ${DateFormat('HH:mm:ss').format(lastUpdated)}',
+                    'Monitoramento operacional do ecossistema Dropa • Atualizado às ${DateFormat('HH:mm:ss').format(lastUpdated)}',
                     style: GoogleFonts.poppins(
                       color: AppColors.cinzaMedio,
                       fontSize: 11,

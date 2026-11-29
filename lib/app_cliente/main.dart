@@ -40,7 +40,7 @@ class _EnigmaCityAppState extends State<EnigmaCityApp> {
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'O Enigma',
+      title: 'Dropa',
       theme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,

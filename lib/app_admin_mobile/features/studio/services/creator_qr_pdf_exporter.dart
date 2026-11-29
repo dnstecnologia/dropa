@@ -32,7 +32,7 @@ class CreatorQrPdfExporter {
     }
 
     final eventTitle =
-        event.get<String>('title') ?? event.get<String>('name') ?? 'Expedição Enigma';
+        event.get<String>('title') ?? event.get<String>('name') ?? 'Expedição Dropa';
     final eventLocation = event.get<String>('location') ?? '';
 
     try {
@@ -51,7 +51,7 @@ class CreatorQrPdfExporter {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'ENIGMA STUDIO • PLACAS DE CAMPO',
+                      'DROPA STUDIO • PLACAS DE CAMPO',
                       style: pw.TextStyle(
                         fontSize: 10,
                         fontWeight: pw.FontWeight.bold,
@@ -146,7 +146,7 @@ class CreatorQrPdfExporter {
                       ),
                       pw.SizedBox(height: 4),
                       pw.Text(
-                        'Escaneie com o App O Enigma',
+                        'Escaneie com o App Dropa',
                         style: const pw.TextStyle(
                           fontSize: 8,
                           color: PdfColors.grey600,

@@ -51,7 +51,7 @@ class PlayerDetailModal extends StatelessWidget {
   String _getRankTitle() {
     switch (player.position) {
       case 1:
-        return 'LÍDER • CAMPEÃO DO ENIGMA';
+        return 'LÍDER • CAMPEÃO DO DROPA';
       case 2:
         return '2º LUGAR • VICE-CAMPEÃO';
       case 3:

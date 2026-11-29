@@ -74,7 +74,7 @@ class _HunterShareCardState extends State<HunterShareCard> {
       final shareLink = widget.referralCode != null && widget.referralCode!.trim().isNotEmpty
           ? AppLinks.playerReferralUrl(widget.referralCode!)
           : AppLinks.productionPlayerBaseUrl;
-      final shareText = '🏆 Acabei de desvendar um enigma em "${widget.eventTitle}" no app O Enigma! '
+      final shareText = '🏆 Acabei de desvendar um enigma em "${widget.eventTitle}" no app Dropa! '
           '${widget.prizeWon > 0 ? "Ganhei R\$ ${widget.prizeWon.toStringAsFixed(2).replaceAll('.', ',')} reais em prêmio real! " : ""}'
           'Entre pelo meu link e dispute prêmios com bônus inicial: $shareLink';
 
@@ -82,7 +82,7 @@ class _HunterShareCardState extends State<HunterShareCard> {
         await SharePlus.instance.share(
           ShareParams(
             text: shareText,
-            subject: 'Conquista O Enigma',
+            subject: 'Conquista Dropa',
           ),
         );
       } else {
@@ -91,12 +91,12 @@ class _HunterShareCardState extends State<HunterShareCard> {
             files: [
               XFile.fromData(
                 imageBytes,
-                name: 'oenigma_conquista_${DateTime.now().millisecondsSinceEpoch}.png',
+                name: 'dropa_conquista_${DateTime.now().millisecondsSinceEpoch}.png',
                 mimeType: 'image/png',
               ),
             ],
             text: shareText,
-            subject: 'Conquista O Enigma',
+            subject: 'Conquista Dropa',
           ),
         );
       }
@@ -210,7 +210,7 @@ class _HunterShareCardState extends State<HunterShareCard> {
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'O ENIGMA',
+                            'DROPA',
                             style: GoogleFonts.cinzel(
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
@@ -367,7 +367,7 @@ class _HunterShareCardState extends State<HunterShareCard> {
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: QrImageView(
-                          data: 'https://darlanv13.github.io/oenigma?ref=$inviteCode',
+                          data: AppLinks.playerReferralUrl(inviteCode),
                           version: QrVersions.auto,
                           size: 52,
                         ),

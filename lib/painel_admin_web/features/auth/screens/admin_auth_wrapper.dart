@@ -30,7 +30,7 @@ class AdminAuthWrapper extends ConsumerWidget {
           } else {
             return const LoginScreen(
               initialErrorMessage:
-                  'Acesso Restrito: Backoffice exclusivo para administradores da plataforma. Criadores devem usar o Studio Creator Mobile.',
+                  'Acesso Restrito: Backoffice exclusivo para administradores da plataforma. Criadores devem usar o Dropa Studio.',
             );
           }
         }

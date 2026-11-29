@@ -294,7 +294,7 @@ class _MainAdminScreenState extends State<MainAdminScreen> {
         ),
       ),
       child: Text(
-        'v2.0 • Enigma City',
+        'v2.0 • Dropa Admin',
         textAlign: TextAlign.center,
         style: GoogleFonts.poppins(
           color: AppColors.cinzaMedio.withValues(alpha: 0.6),

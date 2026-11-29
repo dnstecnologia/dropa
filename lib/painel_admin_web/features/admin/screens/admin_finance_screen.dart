@@ -2044,7 +2044,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
                 child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('O ENIGMA - Relatório Financeiro Consolidado', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
+                    pw.Text('DROPA - Relatório Financeiro Consolidado', style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
                     pw.Text('Emissão: $dateStr', style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
                   ],
                 ),
@@ -2112,7 +2112,7 @@ class _AdminFinanceScreenState extends State<AdminFinanceScreen> {
       final bytes = await doc.save();
       downloadBytesOnWeb(
         bytes,
-        'Relatorio_Financeiro_Enigma_${now.millisecondsSinceEpoch}.pdf',
+        'Relatorio_Financeiro_Dropa_${now.millisecondsSinceEpoch}.pdf',
         'application/pdf',
       );
 

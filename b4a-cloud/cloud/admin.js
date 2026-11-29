@@ -1845,7 +1845,7 @@ Parse.Cloud.define("generateEventBlueprint", async (request) => {
   }
 
   const systemInstruction =
-    "Você é o Arquiteto Mestre de Expedições do aplicativo 'O Enigma', um jogo imersivo de caça ao tesouro real e digital no Brasil. " +
+    "Você é o Arquiteto Mestre de Expedições do aplicativo 'Dropa', um jogo imersivo de caça ao tesouro real e digital no Brasil. " +
     "Responda EXCLUSIVAMENTE em português do Brasil seguindo exatamente o schema JSON solicitado. " +
     "Crie narrativas envolventes, charadas inteligentes e solucionáveis, respostas curtas e claras em 'acceptedAnswers' e dicas realmente progressivas (dica 1 sutil gratuita, dica 2 mais clara paga, dica 3 quase direta). " +
     "Nunca invente coordenadas numéricas falsas dentro do texto da charada.";
@@ -1973,7 +1973,7 @@ Parse.Cloud.define("generateEnigmaCopilot", async (request) => {
 
   const params = request.params || {};
   const mode = String(params.mode || "new_enigma"); // new_enigma | improve_enigma | hints_only
-  const eventName = String(params.eventName || "Expedição O Enigma").trim();
+  const eventName = String(params.eventName || "Expedição Dropa").trim();
   const eventLocation = String(params.eventLocation || "Brasil").trim();
   const eventType = params.eventType === "find_and_win" ? "find_and_win" : "classic";
   const phaseTitle = String(params.phaseTitle || "").trim();
@@ -1989,7 +1989,7 @@ Parse.Cloud.define("generateEnigmaCopilot", async (request) => {
   }
 
   const systemInstruction =
-    "Você é o Copiloto Criativo do Studio Creator de 'O Enigma' (caça ao tesouro). " +
+    "Você é o Copiloto Criativo do Dropa Studio de 'Dropa' (caça ao tesouro). " +
     "Responda em português do Brasil seguindo exatamente o schema JSON. " +
     "Gere textos curtos, imersivos e claros, respostas aceitas plausíveis (sem acentuação ambígua como sinônimos opcionais) e 3 dicas realmente escalonadas.";
 
@@ -2082,7 +2082,7 @@ Parse.Cloud.define("commitAiEventBlueprint", async (request) => {
   }
 
   const eventType = blueprint.eventType === "find_and_win" ? "find_and_win" : "classic";
-  const title = String(blueprint.title || "Expedição O Enigma").trim();
+  const title = String(blueprint.title || "Expedição Dropa").trim();
   const description = String(blueprint.description || "").trim();
   const location = String(blueprint.location || "Brasil").trim();
   const prizeInput = String(blueprint.prize || "0").trim();

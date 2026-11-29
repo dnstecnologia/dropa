@@ -87,7 +87,7 @@ class _EventCardState extends ConsumerState<EventCard> {
     final String creatorFallback =
         (event.creatorName != null && event.creatorName!.trim().isNotEmpty)
             ? event.creatorName!.trim()
-            : 'O Enigma';
+            : 'Dropa';
 
     final String displayTitle = isObjeto
         ? (event.name.isNotEmpty

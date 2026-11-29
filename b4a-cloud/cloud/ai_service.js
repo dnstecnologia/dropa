@@ -111,7 +111,7 @@ async function callGeminiStructured({
   if (!apiKey) {
     throw new Parse.Error(
       Parse.Error.SCRIPT_FAILED,
-      'Chave Gemini não configurada no servidor. Peça ao administrador para configurar GEMINI_API_KEY no Back4App ou em Painel Admin > Gateways > IA Gemini.'
+      'Chave Gemini não configurada no servidor. Peça ao administrador para configurar GEMINI_API_KEY no Back4App ou em Dropa Admin > Gateways > IA Gemini.'
     );
   }
 

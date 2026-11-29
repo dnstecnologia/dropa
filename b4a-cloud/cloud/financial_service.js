@@ -84,7 +84,7 @@ function getAsaasBaseUrl(rawApiKey, environment) {
  * Gerador de Pix Copia e Cola (EMV BRCode Padrão BACEN com CRC16)
  */
 function generatePixBRCode({ pixKey, amount, txid, merchantName, merchantCity }) {
-  merchantName = (merchantName || 'Enigma City').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 25);
+  merchantName = (merchantName || 'Dropa').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 25);
   merchantCity = (merchantCity || 'Sao Paulo').normalize('NFD').replace(/[\u0300-\u036f]/g, '').slice(0, 15);
   txid = (txid || 'ENIGMA' + Date.now()).replace(/[^a-zA-Z0-9]/g, '').slice(0, 25);
   const amountStr = Number(amount).toFixed(2);
@@ -150,7 +150,7 @@ async function getOrCreateAsaasCustomer({ baseUrl, apiKey, user }) {
 
   const rawCpf = (user.get("cpf") || user.get("username") || "").replace(/\D/g, "");
   const hasValidCpf = rawCpf.length === 11;
-  const name = (user.get("name") || user.get("username") || "Jogador O Enigma").trim();
+  const name = (user.get("name") || user.get("username") || "Jogador Dropa").trim();
   const email = (user.get("email") || (hasValidCpf ? `${rawCpf}@oenigma.com` : `jogador_${user.id}@oenigma.com`)).trim();
   const phone = (user.get("phone") || "").replace(/\D/g, "");
 
@@ -240,7 +240,7 @@ async function createPixChargeService({ amount, user, transactionId }) {
         },
         body: {
           transaction_amount: Number(amount),
-          description: "Depósito Carteira Enigma City",
+          description: "Depósito Carteira Dropa",
           payment_method_id: "pix",
           payer: {
             email: user.get("email") || "jogador@oenigma.com",
@@ -284,7 +284,7 @@ async function createPixChargeService({ amount, user, transactionId }) {
         billingType: "PIX",
         value: Number(amount),
         dueDate: dueDate,
-        description: `Depósito Carteira O Enigma - ${transactionId}`,
+        description: `Depósito Carteira Dropa - ${transactionId}`,
         externalReference: transactionId
       };
 
@@ -375,7 +375,7 @@ async function createPixChargeService({ amount, user, transactionId }) {
       pixKey: pixKey,
       amount: amount,
       txid: transactionId.slice(-20),
-      merchantName: "Enigma City",
+      merchantName: "Dropa",
       merchantCity: "Sao Paulo"
     });
   }
@@ -429,7 +429,7 @@ async function executeAutomaticPayout({ withdrawal, targetUser, adminUser }) {
       value: amount,
       pixAddressKey: pixKey,
       pixAddressKeyType: asaasPixType,
-      description: `Saque Enigma City #${withdrawalId.slice(-6)}`,
+      description: `Saque Dropa #${withdrawalId.slice(-6)}`,
       scheduleDate: null
     };
 
@@ -470,7 +470,7 @@ async function executeAutomaticPayout({ withdrawal, targetUser, adminUser }) {
         },
         body: {
           transaction_amount: amount,
-          description: `Saque Pix Enigma City #${withdrawalId.slice(-6)}`,
+          description: `Saque Pix Dropa #${withdrawalId.slice(-6)}`,
           payment_method_id: "pix",
           payer: {
             email: targetUser ? (targetUser.get("email") || "jogador@oenigma.com") : "jogador@oenigma.com"

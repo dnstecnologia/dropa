@@ -1,0 +1,1737 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dropa — Dossiê de Negócio, Rentabilidade, Regras &amp; Kit Google Flow / Instagram</title>
+  <style>
+    :root {
+      --bg: #070d11;
+      --surface: #0e1820;
+      --surface-2: #13212c;
+      --border: #1e3a45;
+      --emerald: #007d8a;
+      --cyan: #00a4b4;
+      --gold: #f3a522;
+      --gold-soft: rgba(243, 165, 34, 0.14);
+      --cyan-soft: rgba(0, 164, 180, 0.14);
+      --green: #26c281;
+      --red: #e74c3c;
+      --text: #eef4f7;
+      --muted: #91a3ae;
+      --code-bg: #081016;
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 12% 0%, rgba(0, 164, 180, 0.14), transparent 36%),
+        radial-gradient(circle at 92% 10%, rgba(243, 165, 34, 0.10), transparent 34%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      backdrop-filter: blur(14px);
+      background: rgba(7, 13, 17, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      font-size: 0.95rem;
+    }
+
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--gold), var(--cyan));
+      display: grid;
+      place-items: center;
+      color: #071015;
+      font-weight: 900;
+      font-size: 0.85rem;
+    }
+
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: 0.2s;
+    }
+
+    .nav-links a:hover {
+      color: var(--text);
+      border-color: var(--border);
+      background: var(--surface);
+    }
+
+    .btn-print {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border: 1px solid rgba(243, 165, 34, 0.4);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      cursor: pointer;
+    }
+
+    .btn-print.cyan {
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      border-color: rgba(0, 164, 180, 0.45);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+    }
+
+    .hero {
+      background: linear-gradient(145deg, rgba(19, 33, 44, 0.95), rgba(10, 19, 25, 0.98));
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 34px;
+      margin-bottom: 32px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 85% 20%, rgba(243, 165, 34, 0.14), transparent 40%);
+      pointer-events: none;
+    }
+
+    .kicker {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: var(--gold-soft);
+      border: 1px solid rgba(243, 165, 34, 0.45);
+      color: var(--gold);
+      font-size: 0.74rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: clamp(1.75rem, 3.2vw, 2.5rem);
+      line-height: 1.15;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      max-width: 820px;
+      font-size: 1.02rem;
+      margin: 0 0 22px;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 18px;
+    }
+
+    .kpi-card {
+      background: rgba(8, 16, 22, 0.78);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .kpi-label {
+      font-size: 0.74rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .kpi-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: var(--gold);
+      margin-top: 4px;
+    }
+
+    .kpi-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    section {
+      margin-top: 42px;
+    }
+
+    .section-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+      margin-bottom: 20px;
+    }
+
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.4rem;
+      letter-spacing: 0.02em;
+    }
+
+    .section-tag {
+      font-size: 0.78rem;
+      color: var(--cyan);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .card h3 {
+      margin-top: 0;
+      margin-bottom: 10px;
+      font-size: 1.08rem;
+      color: var(--text);
+    }
+
+    .card ul {
+      margin: 0;
+      padding-left: 18px;
+      color: #d6e2e8;
+    }
+
+    .card li { margin-bottom: 7px; font-size: 0.92rem; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      background: var(--cyan-soft);
+      color: var(--cyan);
+      border: 1px solid rgba(0, 164, 180, 0.35);
+      margin-right: 6px;
+      margin-bottom: 6px;
+    }
+
+    .badge.gold {
+      background: var(--gold-soft);
+      color: var(--gold);
+      border-color: rgba(243, 165, 34, 0.4);
+    }
+
+    .badge.green {
+      background: rgba(38, 194, 129, 0.14);
+      color: var(--green);
+      border-color: rgba(38, 194, 129, 0.4);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(30, 58, 69, 0.65);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: var(--surface-2);
+      color: var(--gold);
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    .highlight-box {
+      background: linear-gradient(135deg, rgba(0, 125, 138, 0.16), rgba(14, 24, 32, 0.96));
+      border: 1px solid rgba(0, 164, 180, 0.45);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-top: 16px;
+    }
+
+    /* Prompt Studio Cards */
+    .campaign-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+      margin-bottom: 24px;
+    }
+
+    .campaign-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .campaign-head h3 {
+      margin: 0;
+      font-size: 1.15rem;
+      color: var(--gold);
+    }
+
+    .scene-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(330px, 1fr));
+      gap: 14px;
+    }
+
+    .prompt-card {
+      background: var(--code-bg);
+      border: 1px solid rgba(30, 58, 69, 0.95);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .prompt-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .time-pill {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.75rem;
+      font-weight: 800;
+      color: #071015;
+      background: var(--gold);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+
+    .time-pill.cyan { background: var(--cyan); }
+    .time-pill.green { background: var(--green); }
+
+    .btn-copy {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+
+    .btn-copy:hover {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .btn-copy.copied {
+      background: var(--green);
+      color: #071015;
+      border-color: var(--green);
+    }
+
+    .prompt-text {
+      margin: 0;
+      white-space: pre-wrap;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: #dbe8ee;
+    }
+
+    .pt-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      border-top: 1px dashed rgba(30, 58, 69, 0.8);
+      padding-top: 8px;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--green);
+      color: #06130d;
+      font-weight: 800;
+      font-size: 0.85rem;
+      padding: 10px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: 0.2s;
+      z-index: 999;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .filter-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .filter-btn {
+      background: var(--surface);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-btn.active {
+      background: var(--gold);
+      color: #071015;
+      border-color: var(--gold);
+    }
+
+    /* Calculadora, Fluxograma, Playbook & Checklist */
+    .calc-shell {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid rgba(243, 165, 34, 0.35);
+      border-radius: 20px;
+      padding: 22px;
+    }
+
+    .calc-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 16px;
+      margin-top: 14px;
+    }
+
+    .field-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .field-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.82rem;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+
+    .field-top span.val {
+      color: var(--gold);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--gold);
+      cursor: pointer;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      width: 100%;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.88rem;
+      font-family: inherit;
+      outline: none;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus {
+      border-color: var(--cyan);
+    }
+
+    .calc-results {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-top: 16px;
+    }
+
+    .res-tile {
+      background: linear-gradient(145deg, rgba(19, 33, 44, 0.9), rgba(8, 16, 22, 0.95));
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+    }
+
+    .res-tile.accent { border-color: rgba(38, 194, 129, 0.55); }
+    .res-tile.gold-border { border-color: rgba(243, 165, 34, 0.55); }
+
+    .res-label {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      font-weight: 700;
+    }
+
+    .res-num {
+      font-size: 1.32rem;
+      font-weight: 800;
+      margin-top: 4px;
+      color: var(--text);
+    }
+
+    .res-tile.accent .res-num { color: var(--green); }
+    .res-tile.gold-border .res-num { color: var(--gold); }
+
+    .flow-pipeline {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+
+    .flow-node {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      position: relative;
+    }
+
+    .flow-step {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--cyan);
+      color: #071015;
+      font-weight: 900;
+      font-size: 0.8rem;
+      margin-bottom: 8px;
+    }
+
+    .flow-node h4 {
+      margin: 0 0 6px;
+      font-size: 0.96rem;
+      color: var(--gold);
+    }
+
+    .flow-node p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #cfe0e7;
+    }
+
+    .checklist-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+    }
+
+    .check-progress {
+      height: 8px;
+      width: 100%;
+      background: var(--code-bg);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin: 10px 0 16px;
+    }
+
+    .check-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.25s ease;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(30, 58, 69, 0.55);
+      background: var(--code-bg);
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--green);
+      cursor: pointer;
+    }
+
+    .check-item.done {
+      border-color: rgba(38, 194, 129, 0.5);
+      opacity: 0.84;
+    }
+
+    .vars-bar {
+      background: var(--surface-2);
+      border: 1px solid rgba(0, 164, 180, 0.45);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+
+    .vars-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .var-label {
+      display: block;
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    @media print {
+      .topbar, .btn-copy, .filter-tabs, .toast, .vars-bar button { display: none !important; }
+      body { background: #fff; color: #111; }
+      .card, .campaign-block, .prompt-card, table, .hero {
+        background: #fff !important;
+        color: #111 !important;
+        border-color: #ccc !important;
+        break-inside: avoid;
+      }
+      .prompt-text, .card li, .subtitle, .pt-note { color: #222 !important; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-badge">OE</div>
+        <span>DROPA • Blueprint &amp; Growth Kit</span>
+      </div>
+      <nav class="nav-links">
+        <a href="#negocio">Negócio</a>
+        <a href="#rentabilidade">Calculadora &amp; Receita</a>
+        <a href="#funcionalidades">Funcionalidades</a>
+        <a href="#regras">Regras &amp; Segurança</a>
+        <a href="#fluxo-seguranca">Fluxo Financeiro</a>
+        <a href="#playbook-comercial">Playbook B2B</a>
+        <a href="#checklist-lancamento">Checklist</a>
+        <a href="#prompts-hub">Prompts Flow &amp; IG</a>
+      </nav>
+      <div class="topbar-actions">
+        <button class="btn-print cyan" onclick="copyMarkdown(this)">Copiar .MD</button>
+        <button class="btn-print cyan" onclick="downloadMarkdown()">Baixar .MD</button>
+        <button class="btn-print" onclick="window.print()">Imprimir / PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HERO -->
+    <section class="hero">
+      <span class="kicker">Documento Executivo + Kit Criativo Google Flow &amp; Instagram</span>
+      <h1>Dropa: Caça ao Tesouro Real, Gamificada e Rentável</h1>
+      <p class="subtitle">
+        Ecossistema completo de entretenimento urbano e marketing experiencial onde jogadores resolvem charadas,
+        QR Codes e pistas com GPS, Radar Sonar e Visão AR para ganhar prêmios reais via Pix ou objetos físicos —
+        enquanto criadores, marcas e influenciadores monetizam suas audiências com até 90% da receita líquida de ingressos.
+      </p>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Taxa Padrão da Plataforma</div>
+          <div class="kpi-value">10%</div>
+          <div class="kpi-note">90% do valor bruto das inscrições pagas fica com o Criador (taxa configurável por parceiro).</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Ferramentas Táticas (15 min)</div>
+          <div class="kpi-value">R$ 2,99 – R$ 15,00</div>
+          <div class="kpi-note">Radar Sonar (R$ 2,99), Mapa Tático (R$ 4,99), Visão AR (R$ 15,00) + Dicas escalonadas.</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Loop Viral de Indicação</div>
+          <div class="kpi-value">+R$ 2,00 cada</div>
+          <div class="kpi-note">Crédito + 50 XP automáticos para quem indica e para o novo usuário via link <code>?ref=</code>.</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Saque Pix Blindado</div>
+          <div class="kpi-value">Mín. R$ 5,00</div>
+          <div class="kpi-note">Exclusivo na chave Pix CPF do titular (CPF e Data de Nascimento imutáveis).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1. DESCRIÇÃO DO NEGÓCIO -->
+    <section id="negocio">
+      <div class="section-header">
+        <h2>1. Descrição do Negócio &amp; Proposta de Valor</h2>
+        <span class="section-tag">Ecossistema Multi-Portais</span>
+      </div>
+
+      <div class="grid-3">
+        <div class="card">
+          <span class="badge">App Jogador (APK + Web)</span>
+          <h3>Para Exploradores / Jogadores</h3>
+          <ul>
+            <li>Acesso instantâneo via <strong>Android APK</strong> e Web (<code>/oenigma/</code>) sem exigir senha complexa — validação direta por <strong>CPF + Data de Nascimento</strong>.</li>
+            <li>Eventos gratuitos e pagos com prêmios reais em <strong>Dinheiro (Pix)</strong> ou <strong>Objetos</strong> (motos, celulares, vouchers, eletrônicos).</li>
+            <li>Competição gamificada por tempo real: o primeiro a encontrar a relíquia/baú trava o prêmio atomicamente no servidor.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <span class="badge gold">Dropa Studio (Web + Mobile)</span>
+          <h3>Para Criadores, Lojas &amp; Influenciadores</h3>
+          <ul>
+            <li>Plataforma self-service (<code>/oenigma/studio/</code>) com <strong>Forja IA</strong> e <strong>Copiloto IA</strong> que estruturam fases, charadas e dicas em segundos.</li>
+            <li>Conversão de seguidores digitais em fluxo físico presencial (comércio local, lançamentos, ativações de marca) ou desafios digitais pagos.</li>
+            <li><strong>Instagram obrigatório (`@`)</strong> gravado no perfil do criador e exibido no card do evento + <strong>Link direto de divulgação</strong> (<code>?eventId=</code>).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <span class="badge green">Dropa Admin Web</span>
+          <h3>Para Gestão &amp; Operação da Rede</h3>
+          <ul>
+            <li>Governança central (<code>/oenigma/admin/</code>) para moderação de eventos, ajuste de comissões por criador e limite de eventos ativos (padrão 10).</li>
+            <li>Gestão de banners promocionais in-app, auditoria de logs antifraude e controle de liquidação financeira.</li>
+            <li>Infraestrutura serverless no <strong>Back4App (Parse Cloud Code)</strong> integrada a <strong>Mercado Pago, Asaas, Efi Bank e Pix EMV BRCode</strong>.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. RENTABILIDADE -->
+    <section id="rentabilidade">
+      <div class="section-header">
+        <h2>2. Modelo de Rentabilidade &amp; Unit Economics</h2>
+        <span class="section-tag">5 Fontes de Receita</span>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Alavanca de Receita</th>
+            <th>Regra Implementada no Backend</th>
+            <th>Quem Monetiza</th>
+            <th>Impacto no Caixa / Margem</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>1. Comissão sobre Ingressos</strong></td>
+            <td><code>commissionRate</code> padrão de <strong>10%</strong> sobre a receita bruta (<code>playerCount × price</code>); criador retém <strong>90% líquidos</strong>.</td>
+            <td>Plataforma (10%) + Criador (90%)</td>
+            <td>Escalável sem estoque: quanto maior a bilheteria do influenciador, maior a margem líquida da plataforma.</td>
+          </tr>
+          <tr>
+            <td><strong>2. Ferramentas Táticas (15 min)</strong></td>
+            <td>Timer servidor de <strong>900s</strong> por compra: <strong>Radar Sonar (R$ 2,99)</strong>, <strong>Mapa Tático (R$ 4,99)</strong> e <strong>Visão AR (R$ 15,00)</strong> (ou preço customizado por enigma).</td>
+            <td>Plataforma / Operação</td>
+            <td>Alta conversão em momentos decisivos ("quase lá"), inclusive dentro de eventos com inscrição <strong>Grátis</strong>.</td>
+          </tr>
+          <tr>
+            <td><strong>3. Dicas Pagas (Pergaminhos)</strong></td>
+            <td>Desbloqueio individual via <code>unlockHint</code>: preço definido pelo criador ou fórmula automática <code>fase × R$ 5,00</code>.</td>
+            <td>Plataforma / Operação</td>
+            <td>Receita recorrente por microtransação de impulso sem alterar o prêmio garantido do evento.</td>
+          </tr>
+          <tr>
+            <td><strong>4. Patrocínios &amp; Banners Destaque</strong></td>
+            <td>Venda de espaço no <strong>Carrossel de Banners da Home</strong> + eventos patrocinados (inscrição gratuita com prêmio em dinheiro/objeto fornecido pela marca).</td>
+            <td>Comercial / Marcas Locais</td>
+            <td>A marca paga pelo tráfego em loja física ou visibilidade na Home; o jogador entra sem barreira de entrada.</td>
+          </tr>
+          <tr>
+            <td><strong>5. Crescimento Orgânico CAC Baixo</strong></td>
+            <td>Programa <strong>Indique &amp; Ganhe</strong>: <strong>R$ 2,00 + 50 XP</strong> em saldo bônus interno para indicador e indicado (não sacável abaixo de R$ 5,00).</td>
+            <td>Retenção &amp; Aquisição</td>
+            <td>Estimula uso imediato em dicas/ferramentas ou ingressos, multiplicando base ativa sem depender 100% de tráfego pago.</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div class="calc-shell">
+        <div class="campaign-head" style="margin-bottom:6px;">
+          <h3>Simulador Interativo de Rentabilidade (Tempo Real)</h3>
+          <button class="btn-copy" onclick="resetCalc()">Restaurar Padrão</button>
+        </div>
+        <p class="subtitle" style="margin:0 0 10px; font-size:0.88rem;">
+          Ajuste inscritos, valor do ingresso, taxa da plataforma (<code>10%</code> padrão), prêmio e adesão a dicas/ferramentas para simular eventos pagos ou gratuitos patrocinados.
+        </p>
+
+        <div class="calc-grid">
+          <div class="field-box">
+            <div class="field-top"><span>Inscritos no Evento</span><span class="val" id="val-players">300</span></div>
+            <input id="in-players" type="range" min="20" max="3000" step="10" value="300" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Ingresso (R$) — 0 = Grátis</span><span class="val" id="val-ticket">R$ 19,90</span></div>
+            <input id="in-ticket" type="range" min="0" max="100" step="0.5" value="19.9" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Taxa Plataforma (%)</span><span class="val" id="val-fee">10%</span></div>
+            <input id="in-fee" type="range" min="5" max="30" step="1" value="10" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Prêmio Garantido (R$)</span><span class="val" id="val-prize">R$ 1.500,00</span></div>
+            <input id="in-prize" type="number" min="0" step="50" value="1500" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Uso Radar Sonar (R$ 2,99)</span><span class="val" id="val-radar">20%</span></div>
+            <input id="in-radar" type="range" min="0" max="70" step="2" value="20" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Uso Mapa / Dicas (~R$ 5,00)</span><span class="val" id="val-hint">10%</span></div>
+            <input id="in-hint" type="range" min="0" max="60" step="2" value="10" oninput="recalc()" />
+          </div>
+          <div class="field-box">
+            <div class="field-top"><span>Uso Visão AR (R$ 15,00)</span><span class="val" id="val-ar">5%</span></div>
+            <input id="in-ar" type="range" min="0" max="40" step="1" value="5" oninput="recalc()" />
+          </div>
+        </div>
+
+        <div class="calc-results">
+          <div class="res-tile">
+            <div class="res-label">Bilheteria Bruta</div>
+            <div class="res-num" id="out-gross">R$ 5.970,00</div>
+          </div>
+          <div class="res-tile gold-border">
+            <div class="res-label">Taxa Plataforma (<span id="out-fee-pct">10%</span>)</div>
+            <div class="res-num" id="out-platform-fee">R$ 597,00</div>
+          </div>
+          <div class="res-tile">
+            <div class="res-label">Repasse Criador (90%)</div>
+            <div class="res-num" id="out-creator-gross">R$ 5.373,00</div>
+          </div>
+          <div class="res-tile accent">
+            <div class="res-label">Lucro Criador (pós-prêmio)</div>
+            <div class="res-num" id="out-creator-profit">R$ 3.873,00</div>
+          </div>
+          <div class="res-tile gold-border">
+            <div class="res-label">Extras In-Game (Radar/AR/Dicas)</div>
+            <div class="res-num" id="out-extras">R$ 554,40</div>
+          </div>
+          <div class="res-tile accent">
+            <div class="res-label">Receita Total Dropa</div>
+            <div class="res-num" id="out-total-platform">R$ 1.151,40</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. FUNCIONALIDADES & FERRAMENTAS -->
+    <section id="funcionalidades">
+      <div class="section-header">
+        <h2>3. Funcionalidades &amp; Ferramentas do Ecossistema</h2>
+        <span class="section-tag">Operação Ponta a Ponta</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Ferramentas do Jogador (Em Campo &amp; Lobby)</h3>
+          <ul>
+            <li><strong>2 Modalidades de Evento:</strong> <em>Ache &amp; Ganhe</em> (acesso rápido direto ao enigma/baús com prêmio instantâneo +50 XP por baú) e <em>Clássico em Fases</em> (jornada progressiva com +100 XP por fase e +500 XP + prêmio principal ao 1º colocado).</li>
+            <li><strong>Home com Grade Inteligente:</strong> Carrossel de banners promocionais com botão CTA direto, barra "Continuar Missão" e grade compacta que exibe os 4 primeiros desafios antes da rolagem.</li>
+            <li><strong>Sensores Táticos (15 min ativos):</strong> <em>Radar Sonar</em> (distância aproximada segura em faixas como <code>&lt; 150m</code>, <code>~200m</code>), <em>Mapa Tático</em>, <em>Visão AR</em> e dicas desbloqueáveis.</li>
+            <li><strong>Feedback Imersivo &amp; Limpo:</strong> Efeito sonoro exclusivo ao encontrar uma relíquia (com opção de silenciar no Perfil), sistema de Ligas (<em>Bronze, Prata, Ouro, Diamante, Lenda</em>) e <em>Passaporte / Certificado do Vencedor</em> compartilhável.</li>
+            <li><strong>Perfil Simplificado + Link Viral:</strong> Barra única de Saldo/Caçadas/Vitórias, modal de Conquistas (6 medalhas) e compartilhamento com link direto <code>?ref=ENIGMA-XXXXXX</code>.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Ferramentas do Criador (Dropa Studio)</h3>
+          <ul>
+            <li><strong>Forja IA (Creator AI Forge):</strong> Gera roteiro completo do evento (título, narrativa, fases, enigmas, charadas/QR e 3 níveis de dicas) pronto para publicar.</li>
+            <li><strong>Copiloto IA por Enigma:</strong> Cria ou melhora enunciados de enigmas e sugere pistas graduais direto na tela de edição.</li>
+            <li><strong>Exportador PDF de QR Codes:</strong> Gera arquivo PDF diagramado pronto para impressão e fixação dos códigos secretos nos pontos físicos da cidade.</li>
+            <li><strong>Modo Playtest Integrado:</strong> Simula toda a caçada como jogador antes de tornar o evento público.</li>
+            <li><strong>Cockpit Analytics &amp; Gestão:</strong> Visualização em tempo real de inscritos, conclusões, taxa de acertos/erros por enigma, receita líquida após taxa de 10%, botão de duplicação de evento e cópia do <strong>Link de Divulgação</strong> direto para os detalhes do jogador.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. REGRAS DE NEGÓCIO & SEGURANÇA -->
+    <section id="regras">
+      <div class="section-header">
+        <h2>4. Regras de Negócio &amp; Arquitetura Zero-Trust</h2>
+        <span class="section-tag">Compliance, Antifraude &amp; Concorrência</span>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Identidade, Contas &amp; Pix</h3>
+          <ul>
+            <li><strong>Cadastro/Login sem Senha:</strong> Exploradores entram validando <strong>CPF válido (módulo 11) + Data de Nascimento</strong>, com proteção contra força bruta (bloqueio de 15 min após 5 erros).</li>
+            <li><strong>Unicidade &amp; Imutabilidade:</strong> Apenas 1 conta de jogador por CPF; <strong>CPF e Data de Nascimento são imutáveis</strong> após criação (validado no servidor).</li>
+            <li><strong>Segregação Player vs. Criador vs. Admin:</strong> Sessões e caches locais são estritamente isolados. Um criador pode ter sua conta de jogador separada com o mesmo CPF (<code>linkedCreatorId</code>) sem mistura de permissões.</li>
+            <li><strong>Saque Exclusivo via CPF:</strong> Todo saque exige saldo mínimo de <strong>R$ 5,00</strong> e utiliza obrigatoriamente a chave Pix <strong>CPF do titular da conta</strong> — outras chaves (e-mail, aleatória, CNPJ ou CPF de terceiros) são bloqueadas no backend.</li>
+            <li><strong>Instagram do Criador Obrigatório:</strong> Criadores devem informar seu <code>@instagram</code> ao criar o 1º evento; nas próximas criações ele já vem preenchido automaticamente (podendo ser alterado).</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Integridade dos Enigmas &amp; Premiação</h3>
+          <ul>
+            <li><strong>Sanitização Server-Side:</strong> Respostas corretas (<code>code</code>, <code>acceptedAnswers</code>), coordenadas secretas (<code>radarCoords</code>, <code>mapCoords</code>, <code>arCoords</code>), tokens de reivindicação e conteúdo de dicas bloqueadas <strong>nunca</strong> são enviados ao app do jogador antes da hora.</li>
+            <li><strong>Proteção Contra Triangulação:</strong> O radar converte distâncias exatas em faixas aproximadas seguras (ex.: mínimo <code>&lt; 150m</code>, arredondado em degraus de 100m), impedindo extração exata da coordenada por API.</li>
+            <li><strong>Lock Atômico do Vencedor:</strong> Tanto baús de <em>Ache &amp; Ganhe</em> quanto a fase final do modo <em>Clássico</em> usam gravação compare-and-verify (<code>winnerId + claimToken</code>) para garantir que apenas o primeiro jogador legítimo receba o prêmio, sem duplicidade.</li>
+            <li><strong>Anti-Autoindicação:</strong> O link de indicação credita R$ 2,00 + 50 XP automaticamente no cadastro, mas bloqueia autoindicação por ID, conta vinculada ou mesmo CPF.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. FLUXOGRAMA FINANCEIRO & ANTIFRAUDE -->
+    <section id="fluxo-seguranca">
+      <div class="section-header">
+        <h2>5. Fluxo Financeiro &amp; Proteção Zero-Trust</h2>
+        <span class="section-tag">Do Depósito Pix ao Vencedor</span>
+      </div>
+      <div class="flow-pipeline">
+        <div class="flow-node">
+          <div class="flow-step">1</div>
+          <h4>Cadastro &amp; Carteira Pix</h4>
+          <p>Jogador entra com <strong>CPF + Nascimento</strong> imutáveis. Recargas via <strong>Mercado Pago, Asaas, Efi ou Pix BRCode</strong> creditam saldo auditado em <code>Transaction</code> privada.</p>
+        </div>
+        <div class="flow-node">
+          <div class="flow-step">2</div>
+          <h4>Inscrição &amp; Ferramentas (15 min)</h4>
+          <p>Inscrição grátis/paga validada no servidor (<code>validateEventSubscription</code>) + compra opcional de <strong>Radar, Mapa, Visão AR e Dicas</strong> debitada da carteira.</p>
+        </div>
+        <div class="flow-node">
+          <div class="flow-step">3</div>
+          <h4>Desafio Blindado</h4>
+          <p>Backend remove gabarito e coordenadas exatas; radar só devolve faixas seguras (<code>&lt; 150m</code> / 100m), bloqueando triangulação e trapaças via GPS/API.</p>
+        </div>
+        <div class="flow-node">
+          <div class="flow-step">4</div>
+          <h4>Lock Atômico do Vencedor</h4>
+          <p>No 1º acerto válido, o servidor grava <code>winnerId + claimToken</code> de forma atômica, encerra o baú/evento e evita premiação duplicada em empate de milissegundos.</p>
+        </div>
+        <div class="flow-node">
+          <div class="flow-step">5</div>
+          <h4>Split 90%/10% &amp; Saque CPF</h4>
+          <p>Criador acompanha receita líquida após taxa (10% padrão) e o ganhador solicita saque (mín. <strong>R$ 5,00</strong>) exclusivamente para o <strong>Pix CPF titular</strong> cadastrado.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. PLAYBOOK COMERCIAL B2B -->
+    <section id="playbook-comercial">
+      <div class="section-header">
+        <h2>6. Playbook Comercial — Influenciadores, Lojistas &amp; Marcas</h2>
+        <span class="section-tag">Scripts WhatsApp/DM &amp; Quebra de Objeções</span>
+      </div>
+
+      <div class="campaign-block" style="margin-bottom:18px;">
+        <div class="campaign-head">
+          <h3>Scripts Prontos de Abordagem (WhatsApp &amp; Direct do Instagram)</h3>
+          <span class="badge gold">Copiar e Enviar</span>
+        </div>
+        <div class="scene-grid">
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Script 1 • Influenciador Regional</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Mensagem</button>
+            </div>
+            <pre class="prompt-text">Fala, [Nome]! Tudo bem? Vi seu engajamento aqui na cidade e quero te apresentar uma forma nova de monetizar sua audiência fora de publi tradicional: o app *Dropa*.
+
+Você cria uma caça ao tesouro real para seus seguidores em menos de 10 minutos usando nossa Inteligência Artificial, define ingresso pago ou patrocínio, e fica com *90% da receita líquida das inscrições*. O seu *@instagram* ainda fica em destaque no card do desafio e você só precisa postar o link direto nos Stories. Topa testar uma edição piloto na sua cidade esta semana?</pre>
+            <div class="pt-note"><strong>Foco:</strong> 90% da receita líquida + zero trabalho técnico com Forja IA + divulgação via link direto nos Stories.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">Script 2 • Lojista / Comércio Local</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Mensagem</button>
+            </div>
+            <pre class="prompt-text">Olá, equipe [Nome da Loja]! Em vez de gastar só com panfleto ou anúncio que as pessoas rolam sem olhar, já pensou em colocar dezenas de pessoas procurando um *QR Code / prêmio real* dentro ou na frente da sua loja?
+
+No *Dropa*, nós colocamos sua marca em destaque no app da cidade inteira com inscrição gratuita pros clientes, e eles precisam ir presencialmente até os pontos escolhidos (e marcar seu @instagram nos Stories) para resgatar o prêmio. Posso te mandar uma simulação rápida de como fazer isso ainda este mês?</pre>
+            <div class="pt-note"><strong>Foco:</strong> Fluxo físico na loja, marcação orgânica nos Stories e barreira zero com entrada gratuita.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Script 3 • Marca Patrocinadora</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Mensagem</button>
+            </div>
+            <pre class="prompt-text">Olá [Nome], estamos estruturando uma ativação experiencial no *Dropa* que une gamificação na rua + Stories no Instagram + banner fixo na tela inicial do nosso app.
+
+A marca patrocina o prêmio principal (Pix ou produto) e assume os holofotes da campanha inteira com métrica exata de inscritos, conclusões em tempo real e redirecionamento para o perfil oficial. Vamos agendar 10 minutos para te mostrar o cockpit ao vivo?</pre>
+            <div class="pt-note"><strong>Foco:</strong> Banner na Home + métricas em tempo real + branding experiencial mensurável.</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Como o Influenciador Lança em 4 Passos</h3>
+          <ul>
+            <li><strong>Passo 1 (Cadastro @):</strong> Acessa o <code>Dropa Studio</code> e informa seu <code>@instagram</code> (salvo automaticamente para todas as próximas expedições).</li>
+            <li><strong>Passo 2 (Forja IA + Playtest):</strong> A IA monta fases, charadas e 3 dicas; o criador valida tudo no <em>Modo Playtest</em> antes de abrir ao público.</li>
+            <li><strong>Passo 3 (PDF QR / Pistas):</strong> Exporta o <em>PDF com QR Codes</em> prontos ou define enigmas de charada/GPS e habilita Radar/Mapa/AR.</li>
+            <li><strong>Passo 4 (Divulgação):</strong> Copia o <strong>Link Convite</strong> (<code>?eventId=</code>) e publica nos Stories — o seguidor abre direto na página de detalhes para se inscrever e jogar.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <h3>Quebra de Objeções Comuns</h3>
+          <ul>
+            <li><strong>"Dá trabalho inventar enigmas?"</strong> → A <em>Forja IA</em> cria o evento completo e o <em>PDF QR</em> já sai pronto para imprimir.</li>
+            <li><strong>"E se algum esperto burlar o app?"</strong> → Gabarito e coordenadas reais nunca vão para o celular; o Radar trabalha só por faixas aproximadas e o 1º vencedor trava via token atômico.</li>
+            <li><strong>"Como levo público pro meu perfil?"</strong> → O <code>@instagram</code> é obrigatório e fica clicável dentro do card de detalhes de todo evento.</li>
+            <li><strong>"É seguro pro jogador pagar/sacar?"</strong> → Conta única por CPF + Nascimento e saques via Pix permitidos exclusivamente para o CPF titular cadastrado.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. CHECKLIST PRÉ-LANÇAMENTO -->
+    <section id="checklist-lancamento">
+      <div class="section-header">
+        <h2>7. Checklist Pré-Lançamento de Evento</h2>
+        <span class="section-tag">Progresso Salvo Automaticamente</span>
+      </div>
+      <div class="checklist-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
+          <div>
+            <strong id="check-status">0 de 7 etapas concluídas</strong>
+            <div style="font-size:0.82rem; color:var(--muted);">Use antes de abrir qualquer desafio oficial para evitar falhas operacionais no lançamento.</div>
+          </div>
+          <button class="btn-copy" onclick="resetChecklist()">Limpar Marcações</button>
+        </div>
+        <div class="check-progress"><div class="check-fill" id="check-fill"></div></div>
+
+        <label class="check-item"><input type="checkbox" data-check-id="c1" onchange="updateChecklist()" /><span><strong>1. Instagram do Criador:</strong> Validar que o <code>@instagram</code> correto está salvo no evento no Dropa Studio.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c2" onchange="updateChecklist()" /><span><strong>2. Estrutura &amp; Ferramentas:</strong> Revisar prêmio, ingresso (grátis ou pago), dicas pagas e habilitar Radar / Mapa / Visão AR.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c3" onchange="updateChecklist()" /><span><strong>3. Playtest End-to-End:</strong> Simular todas as fases/baús no <em>Modo Playtest</em> do Studio antes de publicar.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c4" onchange="updateChecklist()" /><span><strong>4. Materiais Físicos:</strong> Exportar o <em>PDF QR</em> e conferir posicionamento seguro nos locais combinados.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c5" onchange="updateChecklist()" /><span><strong>5. Banner Destaque na Home:</strong> Se houver banner promocional no Admin Web, testar botão CTA abaixo da descrição.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c6" onchange="updateChecklist()" /><span><strong>6. Link de Divulgação Direto:</strong> Publicar o evento, copiar o link (<code>?eventId=...</code>) e validar abertura direta na tela de detalhes do Jogador.</span></label>
+        <label class="check-item"><input type="checkbox" data-check-id="c7" onchange="updateChecklist()" /><span><strong>7. Campanha Criativa:</strong> Gerar os vídeos de 60s (blocos de 10s no Google Flow) + imagens 4:5 e Stories 9:16 com link de indicação/evento.</span></label>
+      </div>
+    </section>
+
+    <!-- 8. FILTRO INTERATIVO E GERADOR DINÂMICO DOS PROMPTS -->
+    <section id="prompts-hub">
+      <div class="section-header">
+        <h2>8. Estúdio de Prompts — Google Flow (Vídeos) &amp; Instagram (Imagens)</h2>
+        <span class="section-tag">Gerador Dinâmico • Inglês + Falas PT-BR</span>
+      </div>
+      <p class="subtitle" style="margin-bottom:14px;">
+        Personalize os campos abaixo com os dados reais da sua campanha — todos os prompts marcados atualizam na hora antes de você copiar para o <strong>Google Flow</strong> (cenas de <strong>10s</strong>) ou criadores de imagem do Instagram.
+      </p>
+
+      <div class="vars-bar">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+          <strong style="color:var(--gold); font-size:0.92rem;">Variáveis da Campanha (Personalização Automática dos Prompts)</strong>
+          <button class="btn-copy" onclick="resetPromptVars()">Restaurar Padrão</button>
+        </div>
+        <div class="vars-grid">
+          <div>
+            <label class="var-label" for="var-city">Cidade / Região</label>
+            <input id="var-city" type="text" value="Canaã dos Carajás" oninput="applyPromptVars()" />
+          </div>
+          <div>
+            <label class="var-label" for="var-event">Nome do Evento</label>
+            <input id="var-event" type="text" value="Caçada Relâmpago" oninput="applyPromptVars()" />
+          </div>
+          <div>
+            <label class="var-label" for="var-prize">Prêmio Principal</label>
+            <input id="var-prize" type="text" value="R$ 1.500 no Pix" oninput="applyPromptVars()" />
+          </div>
+          <div>
+            <label class="var-label" for="var-ig">@Instagram do Criador</label>
+            <input id="var-ig" type="text" value="@dropa_oficial" oninput="applyPromptVars()" />
+          </div>
+          <div>
+            <label class="var-label" for="var-ref">Código ?ref= Convite</label>
+            <input id="var-ref" type="text" value="ENIGMA-VIP100" oninput="applyPromptVars()" />
+          </div>
+        </div>
+      </div>
+
+      <div class="highlight-box" style="margin-bottom:18px;">
+        <strong>Boas Práticas para 60s Consistentes no Google Flow (Veo):</strong>
+        <ul style="margin-top:6px; margin-bottom:0; font-size:0.88rem;">
+          <li><strong>Continuidade Visual:</strong> Use <em>Scene Builder / Ingredients to Video</em> no Google Flow mantendo a mesma descrição de roupa/personagem entre as 6 cenas de 10s.</li>
+          <li><strong>Falas em PT-BR sem corte:</strong> Cada fala tem ~18 a 24 palavras (ritmo natural de 8–9 segundos com folga para entrada e saída da cena de 10s).</li>
+          <li><strong>Área Limpa para Edição:</strong> Evite gerar parágrafos grandes de texto dentro do vídeo; reserve o terço inferior para colocar seu sticker de link ou legenda dinâmica no Reels/Stories.</li>
+        </ul>
+      </div>
+
+      <div class="filter-tabs" role="tablist">
+        <button class="filter-btn active" onclick="filterCampaigns('all', this)">Todos os Kits</button>
+        <button class="filter-btn" onclick="filterCampaigns('desafios', this)">Desafios 60s (6x10s)</button>
+        <button class="filter-btn" onclick="filterCampaigns('jogadores', this)">Para Jogadores</button>
+        <button class="filter-btn" onclick="filterCampaigns('influenciadores', this)">Para Influenciadores</button>
+        <button class="filter-btn" onclick="filterCampaigns('instagram', this)">Imagens Instagram</button>
+      </div>
+
+      <!-- KIT A: DESAFIO 60s ACHE & GANHE -->
+      <div id="flow-desafios" class="campaign-block" data-cat="desafios">
+        <div class="campaign-head">
+          <h3>Roteiro 1 — Desafio Urbano "Ache &amp; Ganhe" (60s • 6 Cenas de 10s • Google Flow)</h3>
+          <div>
+            <span class="badge">Formato Vertical 9:16</span>
+            <span class="badge gold">60s Modular (6 x 10s)</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">00s – 10s • Cena 1 (Gancho)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Vertical 9:16 cinematic commercial video, 10 seconds, 4K realistic handheld tracking shot. An energetic young Brazilian man (25 years old, dark olive bomber jacket over black t-shirt) walks fast through a sunny lively street plaza in {{CIDADE}}, Brazil, holding a smartphone showing a glowing emerald-and-gold treasure radar screen. He looks intensely at the camera as a golden pulse lights up the screen. Warm sunlight, shallow depth of field, vibrant teal and gold color grade, crisp sound design with a subtle radar ping. Spoken dialogue in Brazilian Portuguese (energetic natural accent, clear lip-sync): "Tem {{PREMIO}} escondido aqui em {{CIDADE}} hoje no desafio {{EVENTO}}, e quem achar primeiro leva na hora!"'>Vertical 9:16 cinematic commercial video, 10 seconds, 4K realistic handheld tracking shot. An energetic young Brazilian man (25 years old, dark olive bomber jacket over black t-shirt) walks fast through a sunny lively street plaza in Canaã dos Carajás, Brazil, holding a smartphone showing a glowing emerald-and-gold treasure radar screen. He looks intensely at the camera as a golden pulse lights up the screen. Warm sunlight, shallow depth of field, vibrant teal and gold color grade, crisp sound design with a subtle radar ping. Spoken dialogue in Brazilian Portuguese (energetic natural accent, clear lip-sync): "Tem R$ 1.500 no Pix escondido aqui em Canaã dos Carajás hoje no desafio Caçada Relâmpago, e quem achar primeiro leva na hora!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Tem um prêmio real escondido bem aqui no centro da cidade hoje, e quem achar primeiro leva na hora!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">10s – 20s • Cena 2 (Abertura do App)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Vertical 9:16 over-the-shoulder close-up shot, 10 seconds, continuing with the same young Brazilian man in the dark olive bomber jacket in {{CIDADE}}. He taps an event card titled "{{EVENTO}} • {{CIDADE}}" created by {{INSTAGRAM}} on a sleek dark petrol-blue and gold mobile UI called "Dropa". Futuristic yet realistic holographic compass particles rise slightly from the phone screen toward a historic fountain ahead. Dynamic zoom-in, clean urban ambient audio. Spoken dialogue in Brazilian Portuguese (excited clear voice, lip-sync): "É só abrir o app Dropa, entrar no desafio {{EVENTO}} e seguir a pista. Sem enrolação, em dois toques você já está caçando."'>Vertical 9:16 over-the-shoulder close-up shot, 10 seconds, continuing with the same young Brazilian man in the dark olive bomber jacket in Canaã dos Carajás. He taps an event card titled "Caçada Relâmpago • Canaã dos Carajás" created by @dropa_oficial on a sleek dark petrol-blue and gold mobile UI called "Dropa". Futuristic yet realistic holographic compass particles rise slightly from the phone screen toward a historic fountain ahead. Dynamic zoom-in, clean urban ambient audio. Spoken dialogue in Brazilian Portuguese (excited clear voice, lip-sync): "É só abrir o app Dropa, entrar no desafio Caçada Relâmpago e seguir a pista. Sem enrolação, em dois toques você já está caçando."</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "É só abrir o app Dropa, tocar no desafio do dia e seguir a pista. Sem enrolação, em dois toques você já está caçando."</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">20s – 30s • Cena 3 (Sensores Táticos)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 dynamic action sequence, 10 seconds. The same young Brazilian man in olive jacket walks briskly near stone pillars and murals, watching his smartphone screen switch from a glowing cyan Radar Sonar reading "~150m" into an Augmented Reality camera overlay highlighting glowing golden clue markers along a wall. Fast whip-pan camera movement, crisp digital sonar beep, high-contrast teal and gold highlights. Spoken dialogue in Brazilian Portuguese (focused urgent tone): "Ficou na dúvida? Você ativa o Radar ou a Visão AR direto no celular e vai ficando cada vez mais perto da relíquia!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Ficou na dúvida? Você ativa o Radar ou a Visão AR direto no celular e vai ficando cada vez mais perto da relíquia!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">30s – 40s • Cena 4 (Descoberta QR / Charada)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 suspense-to-payoff shot, 10 seconds. Close-up of the same Brazilian man scanning a small metallic-styled QR Code sticker hidden behind a café column in the sunlit plaza using his phone camera. As soon as it scans, a golden digital chest icon bursts open on the phone screen accompanied by a sparkling relic chime sound effect. His eyes widen in shock and excitement. Spoken dialogue in Brazilian Portuguese (thrilled reaction): "Achei o código secreto! Olha isso, o baú acabou de abrir bem aqui na minha frente!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Achei o código secreto! Olha isso, o baú acabou de abrir bem aqui na minha frente!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">40s – 50s • Cena 5 (Prêmio no Pix)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 celebratory close-up, 10 seconds. Same young Brazilian man smiling broadly toward the camera while holding up his phone displaying a sleek dark-and-gold victory screen reading "PRÊMIO CREDITADO" with golden confetti light reflections in the air. Smooth slow-motion celebratory camera orbit, uplifting electronic beat drops in gently. Spoken dialogue in Brazilian Portuguese (confident smiling delivery): "Validou primeiro, caiu na carteira na hora e você já saca direto no seu Pix. Simples, seguro e real!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Validou primeiro, caiu na carteira na hora e você já saca direto no seu Pix. Simples, seguro e real!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">50s – 60s • Cena 6 (Chamada Final CTA)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 closing brand shot, 10 seconds. The same young Brazilian man steps back smiling in the golden-hour city square while an official glowing cyan-and-gold circular compass emblem locks into the center frame over a dark translucent vignette, with sleek space at bottom for an Instagram link sticker. Crisp punchy synth sting. Spoken dialogue in Brazilian Portuguese (urgent invitation): "O próximo desafio já está no ar! Clica no link agora, se inscreve e corre antes que outro caçador encontre primeiro!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "O próximo desafio já está no ar! Clica no link agora, se inscreve e corre antes que outro caçador encontre primeiro!"</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- KIT B: DESAFIO 60s CLÁSSICO EM FASES -->
+      <div class="campaign-block" data-cat="desafios">
+        <div class="campaign-head">
+          <h3>Roteiro 2 — Expedição "Clássico em Fases" (60s • 6 Cenas de 10s • Clima Mistério &amp; Grande Prêmio)</h3>
+          <div>
+            <span class="badge">Formato Vertical 9:16</span>
+            <span class="badge gold">60s Cinematográfico (6 x 10s)</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">00s – 10s • Cena 1 (Atmosfera)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Vertical 9:16 moody twilight cinema shot, 10 seconds. A stylish Brazilian woman (27 years old, curly hair, dark teal jacket) stands in an atmospheric historic downtown street in {{CIDADE}} at blue hour as golden streetlights reflect on wet cobblestones. She looks straight at camera holding a glowing phone compass interface for {{EVENTO}}. Deep mystery synth swell. Spoken dialogue in Brazilian Portuguese (intriguing whisper-confident tone): "Você acha que conhece cada canto de {{CIDADE}}? Existe {{PREMIO}} esperando por quem decifrar a primeira charada."'>Vertical 9:16 moody twilight cinema shot, 10 seconds. A stylish Brazilian woman (27 years old, curly hair, dark teal jacket) stands in an atmospheric historic downtown street in Canaã dos Carajás at blue hour as golden streetlights reflect on wet cobblestones. She looks straight at camera holding a glowing phone compass interface for Caçada Relâmpago. Deep mystery synth swell. Spoken dialogue in Brazilian Portuguese (intriguing whisper-confident tone): "Você acha que conhece cada canto de Canaã dos Carajás? Existe R$ 1.500 no Pix esperando por quem decifrar a primeira charada."</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Você acha que conhece cada canto da sua cidade? Existe um tesouro esperando por quem souber decifrar a primeira charada."</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">10s – 20s • Cena 2 (Charada &amp; Fases)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 crisp insert and portrait, 10 seconds. Same Brazilian woman in dark teal jacket reading an ancient-styled parchment riddle on her dark-mode mobile app screen while leaning near an old bronze monument plaque. She smiles realizing the clue and glances upward at the monument inscription. Warm amber and cyan lighting contrast. Spoken dialogue in Brazilian Portuguese: "Cada fase desbloqueia uma nova pista no mundo real. Uma palavra-chave certa te coloca na frente de todo mundo!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Cada fase desbloqueia uma nova pista no mundo real. Uma palavra-chave certa te coloca na frente de todo mundo!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">20s – 30s • Cena 3 (Corrida Contra o Tempo)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 fast-paced montage tracking shot, 10 seconds. The same Brazilian woman walks rapidly down colorful city stairs while two other young players in the background also hurry down another alley looking at their phones — creating competitive urgency. Sleek dark teal and gold color grading, subtle heartbeat percussion. Spoken dialogue in Brazilian Portuguese: "Mas atenção: no modo Clássico, o prêmio principal é exclusivo de quem cruzar a linha final em primeiro lugar!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Mas atenção: no modo Clássico, o prêmio principal é exclusivo de quem cruzar a linha final em primeiro lugar!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">30s – 40s • Cena 4 (Dicas Estratégicas)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 atmospheric close-up, 10 seconds. Close on the same woman tapping a glowing golden "Pergaminho de Dica" button inside the mobile screen; soft golden map lines trace over her face in glass reflection as she unlocks a tactical clue and turns sharply left into an illuminated archway. Spoken dialogue in Brazilian Portuguese: "Travou no enigma? Desbloqueie uma dica secreta ou o Mapa Tático dentro do app e recupere a liderança na hora."</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Travou no enigma? Desbloqueie uma dica secreta ou o Mapa Tático dentro do app e recupere a liderança na hora."</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">40s – 50s • Cena 5 (Relíquia Final)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 dramatic triumph shot, 10 seconds. Same woman arrives first at a glowing rooftop overlook at dusk, enters the final secret word on her phone, and a golden digital trophy animation + victory certificate card bursts onto her screen with a resonant golden chime. Cinematic lens flare, triumphant musical crescendo. Spoken dialogue in Brazilian Portuguese (overjoyed victorious): "Fase final concluída! Primeiro lugar garantido, certificado no perfil e prêmio real direto na conta!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Fase final concluída! Primeiro lugar garantido, certificado no perfil e prêmio real direto na conta!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">50s – 60s • Cena 6 (Convite Oficial)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 sleek outro shot, 10 seconds. Same Brazilian woman points confidently at the camera with the city lights bokeh behind her, transitioning smoothly into a dark obsidian backdrop featuring a golden-cyan rotating compass icon and clean title zone. Spoken dialogue in Brazilian Portuguese (clear decisive CTA): "Sua expedição começa agora no Dropa. Garanta sua vaga no link da bio e prove que você chega primeiro!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Sua expedição começa agora no Dropa. Garanta sua vaga no link da bio e prove que você chega primeiro!"</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- CAMPANHAS PARA JOGADORES -->
+      <div id="flow-jogadores" class="campaign-block" data-cat="jogadores">
+        <div class="campaign-head">
+          <h3>Campanhas para Atrair JOGADORES (Google Flow • Blocos de 10s • Inglês + Falas PT-BR)</h3>
+          <div>
+            <span class="badge cyan">Aquisição B2C</span>
+            <span class="badge green">Bônus R$ 2,00 + Pix CPF + Prêmios Reais</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Jogadores • Cena 1 (00s–10s Hook Pix &amp; Bônus)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 crisp TikTok-style commercial shot, 10 seconds. Close-up of a charismatic young Brazilian man (23, casual streetwear hoodie) sitting in a bright modern café, leaning toward camera holding his phone. Golden holographic coins shimmer softly above his screen. Punchy upbeat pop-trap beat. Spoken dialogue in Brazilian Portuguese (fast engaging hook): "Já imaginou ganhar dinheiro no Pix ou até uma moto só resolvendo enigmas na sua cidade? E ainda começar já com dois reais de bônus?"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Já imaginou ganhar dinheiro no Pix ou até uma moto só resolvendo enigmas na sua cidade? E ainda começar já com dois reais de bônus?"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Jogadores • Cena 2 (10s–20s Entrada Sem Senha &amp; Segurança)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 crisp lifestyle close-up, 10 seconds. Continuation with the same young Brazilian man tapping two simple fields on a sleek dark green-and-gold signup card on his phone. Green verified shield glow appears above the screen. Clean modern editorial look. Spoken dialogue in Brazilian Portuguese: "No Dropa você não precisa decorar senha nenhuma: cria a conta rapidinho com seu CPF e data de nascimento, e seu saque vai direto pro seu Pix CPF!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "No Dropa você não precisa decorar senha nenhuma: cria a conta rapidinho com seu CPF e data de nascimento, e seu saque vai direto pro seu Pix CPF!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Jogadores • Cena 3 (20s–30s Jogos Grátis, Prêmios &amp; Ligas)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 energetic split-motion street shot, 10 seconds. Same young man steps outside onto a lively urban boardwalk laughing with two friends as all three scan QR plaques and celebrate a glowing golden rank badge rising from Bronze to Legend over their phones. Dynamic camera whip transition. Spoken dialogue in Brazilian Portuguese: "Tem eventos gratuitos todo dia, baús relâmpago Ache e Ganhe, prêmios físicos incríveis e ranking de ligas pra você subir até virar Lenda!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Tem eventos gratuitos todo dia, baús relâmpago Ache e Ganhe, prêmios físicos incríveis e ranking de ligas pra você subir até virar Lenda!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Jogadores • Cena 4 (30s–40s Indique &amp; Ganhe R$ 2,00)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 energetic call-to-action shot, 10 seconds. Same Brazilian man sends a referral link on his phone to a smiling friend standing right beside him; both phones chime softly and glow with a "+R$ 2,00" emerald aura. Ends pointing down at the link area. Spoken dialogue in Brazilian Portuguese: "E o melhor: entrou pelo link de convite, você e seu amigo ganham dois reais de saldo bônus na hora. Baixa ou entra agora pelo link e começa a caçar!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "E o melhor: entrou pelo link de convite, você e seu amigo ganham dois reais de saldo bônus na hora. Baixa ou entra agora pelo link e começa a caçar!"</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- CAMPANHAS PARA INFLUENCIADORES & CRIADORES -->
+      <div id="flow-influenciadores" class="campaign-block" data-cat="influenciadores">
+        <div class="campaign-head">
+          <h3>Campanhas para Atrair INFLUENCIADORES &amp; CRIADORES (Google Flow • Blocos de 10s • Foco 90% Receita + IA + @Instagram)</h3>
+          <div>
+            <span class="badge gold">Aquisição B2B / Creators</span>
+            <span class="badge green">90% do Ingresso + Tráfego pro @ + Forja IA</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 1 (00s–10s Gancho Monetização &amp; Público)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 sleek studio creator commercial, 10 seconds. A confident stylish Brazilian digital influencer (28 years old, sharp casual blazer, ring light reflection in eyes) speaks directly to camera inside a modern creator studio with neon cyan and warm amber rim lights. Crisp studio audio, energetic tone. Spoken dialogue in Brazilian Portuguese (persuasive creator-to-creator tone): "Influenciador, para de depender só de publi! E se você transformasse seus seguidores numa caça ao tesouro real na sua cidade ficando com noventa por cento das inscrições?"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Influenciador, para de depender só de publi! E se você transformasse seus seguidores numa caça ao tesouro real na sua cidade ficando com noventa por cento das inscrições?"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 2 (10s–20s Criação em Minutos com IA + PDF QR)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 crisp desk-and-screen shot, 10 seconds. Same Brazilian creator taps "Forja IA" inside the sleek dark "Dropa Studio" interface on a tablet/phone; glowing nodes assemble an entire multi-phase treasure hunt with riddles and print-ready QR code sheets sliding neatly out of a small desk printer beside him. Spoken dialogue in Brazilian Portuguese: "No Dropa Studio do Dropa, a Inteligência Artificial monta fases, charadas e dicas pra você em minutos — e já exporta os QR Codes em PDF prontos pra imprimir!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "No Dropa Studio do Dropa, a Inteligência Artificial monta fases, charadas e dicas pra você em minutos — e já exporta os QR Codes em PDF prontos pra imprimir!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 3 (20s–30s @Instagram no Card + Tráfego em Loja/Rua)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Vertical 9:16 energetic outdoor crowd shot, 10 seconds. The same creator walks past a bustling local coffee shop partner in {{CIDADE}} where dozens of young followers excitedly scan QR codes and film Instagram Stories tagging {{INSTAGRAM}}; a sleek floating UI card highlights "{{INSTAGRAM}}" right on the event card. Spoken dialogue in Brazilian Portuguese: "Seu arroba {{INSTAGRAM}} fica em destaque direto no card do desafio, gerando tráfego real pro seu perfil, stories orgânicos e movimento real pro comércio parceiro!"'>Vertical 9:16 energetic outdoor crowd shot, 10 seconds. The same creator walks past a bustling local coffee shop partner in Canaã dos Carajás where dozens of young followers excitedly scan QR codes and film Instagram Stories tagging @dropa_oficial; a sleek floating UI card highlights "@dropa_oficial" right on the event card. Spoken dialogue in Brazilian Portuguese: "Seu arroba @dropa_oficial fica em destaque direto no card do desafio, gerando tráfego real pro seu perfil, stories orgânicos e movimento real pro comércio parceiro!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Seu arroba do Instagram fica em destaque direto no card do desafio, gerando tráfego real pro seu perfil, stories orgânicos e movimento real pro comércio parceiro!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 4 (30s–40s Link Direto nos Stories + Playtest)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 modern creator workflow shot, 10 seconds. Same creator tests his own treasure trail in Playtest mode, then taps "Link Convite" on his phone, pastes the direct event URL onto an Instagram Story, and watches live analytics numbers — "Inscritos" and "Receita Líquida" — tick upward immediately. Spoken dialogue in Brazilian Portuguese: "Você testa tudo no Playtest, copia seu link de divulgação, posta nos Stories e quem clicar cai direto na página do seu evento para se inscrever e começar!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Você testa tudo no Playtest, copia seu link de divulgação, posta nos Stories e quem clicar cai direto na página do seu evento para se inscrever e começar!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 5 (40s–50s Economia 90% Criador / Zero Trabalho)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 high-authority studio shot, 10 seconds. Close-up of the same Brazilian influencer leaning on a sleek studio desk as translucent emerald-and-gold metrics display "90% Criador • 10% Taxa • Antifraude Automático" cleanly beside him. Warm confident smile. Spoken dialogue in Brazilian Portuguese: "A plataforma cuida de pagamentos Pix, validação antifraude e ranking automático. Você cria experiências memoráveis, cobra ingresso ou fecha patrocínio local e lucra de verdade!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "A plataforma cuida de pagamentos Pix, validação antifraude e ranking automático. Você cria experiências memoráveis, cobra ingresso ou fecha patrocínio local e lucra de verdade!"</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Creators • Cena 6 (50s–60s Chamada Final Studio)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 closing creator CTA, 10 seconds. Same creator gestures cleanly toward the bottom frame over a sleek dark petrol-blue and gold compass emblem watermark ("DROPA • DROPA STUDIO"). Confident cinema finish. Spoken dialogue in Brazilian Portuguese: "Quer lançar sua primeira expedição hoje? Acesse o Dropa Studio do Dropa no link da bio e coloque sua cidade inteira pra jogar com você!"</pre>
+            <div class="pt-note"><strong>Fala PT-BR:</strong> "Quer lançar sua primeira expedição hoje? Acesse o Dropa Studio do Dropa no link da bio e coloque sua cidade inteira pra jogar com você!"</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- IMAGENS PROMOCIONAIS PARA INSTAGRAM -->
+      <div id="instagram-imagens" class="campaign-block" data-cat="instagram">
+        <div class="campaign-head">
+          <h3>Prompts de Imagens Promocionais para Instagram (Feed 4:5, Carrossel &amp; Stories 9:16)</h3>
+          <div>
+            <span class="badge">Imagen / Flow Image / Nano Banana</span>
+            <span class="badge gold">Paleta Oficial #0B1115 + #00A4B4 + #F3A522</span>
+          </div>
+        </div>
+        <div class="scene-grid">
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">Instagram Feed 4:5 • Chamada de Desafio &amp; Prêmio</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='High-impact 4:5 vertical promotional poster for Instagram Feed (1080x1350), sleek dark petrol-blue (#0B1115) and emerald-teal (#007D8A) atmospheric background with subtle treasure map contour lines. In the center-right, a glowing metallic golden treasure chest and visual representation of {{PREMIO}} illuminated by cyan rim light, plus a glowing circular teal-and-gold compass icon watermark. Top third clean dark negative space for bold metallic gold Portuguese headline: "{{EVENTO}}: {{PREMIO}} EM {{CIDADE}}" and bottom emerald pill badge space reading "POR {{INSTAGRAM}} • ACHE & GANHE NO DROPA". Ultra-sharp commercial photography + 3D luxury game UI render, zero cluttered artifacts.'>High-impact 4:5 vertical promotional poster for Instagram Feed (1080x1350), sleek dark petrol-blue (#0B1115) and emerald-teal (#007D8A) atmospheric background with subtle treasure map contour lines. In the center-right, a glowing metallic golden treasure chest and visual representation of R$ 1.500 no Pix illuminated by cyan rim light, plus a glowing circular teal-and-gold compass icon watermark. Top third clean dark negative space for bold metallic gold Portuguese headline: "Caçada Relâmpago: R$ 1.500 no Pix EM Canaã dos Carajás" and bottom emerald pill badge space reading "POR @dropa_oficial • ACHE &amp; GANHE NO DROPA". Ultra-sharp commercial photography + 3D luxury game UI render, zero cluttered artifacts.</pre>
+            <div class="pt-note"><strong>Uso:</strong> Divulgação de evento ativo no Feed. Adapte o objeto central (moto, smartphone, notas de Real) conforme o prêmio do evento.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill cyan">Instagram Stories 9:16 • Jogadores + Bônus R$ 2,00</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Vertical 9:16 Instagram Story promotional graphic (1080x1920), photorealistic young smiling Brazilian explorer holding a smartphone glowing with a dark teal-and-gold radar interface and sparkling relic particles in {{CIDADE}}. Top 20% left clean for bold typography: "USE O CONVITE {{REF}} E COMECE COM R$ 2,00 DE BÔNUS". Bottom 22% kept clean dark gradient (#070D11) specifically reserved for an Instagram Link Sticker ("ENTRAR NO DESAFIO {{EVENTO}}"). High contrast, luxury mobile gaming aesthetic, vibrant emerald and gold highlights.'>Vertical 9:16 Instagram Story promotional graphic (1080x1920), photorealistic young smiling Brazilian explorer holding a smartphone glowing with a dark teal-and-gold radar interface and sparkling relic particles in Canaã dos Carajás. Top 20% left clean for bold typography: "USE O CONVITE ENIGMA-VIP100 E COMECE COM R$ 2,00 DE BÔNUS". Bottom 22% kept clean dark gradient (#070D11) specifically reserved for an Instagram Link Sticker ("ENTRAR NO DESAFIO Caçada Relâmpago"). High contrast, luxury mobile gaming aesthetic, vibrant emerald and gold highlights.</pre>
+            <div class="pt-note"><strong>Uso:</strong> Stories com sticker de link contendo <code>?ref=ENIGMA-XXXXXX</code> ou <code>?eventId=&lt;id&gt;</code>. Margens superior e inferior protegidas.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Instagram Feed 4:5 • Aquisição de Influenciadores (90%)</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Modern B2B creator economy promotional poster for Instagram Feed (4:5, 1080x1350). Split dark luxury design (#0B1115 background with glowing #00A4B4 cyan grid): confident young Brazilian influencer holding a smartphone showing an analytics dashboard with an upward golden arrow and "+90% RECEITA LÍQUIDA", surrounded by floating holographic QR code cards and a clean golden Instagram "{{INSTAGRAM}}" badge mockup. Clean uncluttered top space for headline: "MONETIZE SEUS SEGUIDORES EM {{CIDADE}} COM CAÇADAS REAIS" and bold golden highlight "FIQUE COM 90% DAS INSCRIÇÕES • CRIE COM IA". Crisp studio rim lighting, luxury visual quality.'>Modern B2B creator economy promotional poster for Instagram Feed (4:5, 1080x1350). Split dark luxury design (#0B1115 background with glowing #00A4B4 cyan grid): confident young Brazilian influencer holding a smartphone showing an analytics dashboard with an upward golden arrow and "+90% RECEITA LÍQUIDA", surrounded by floating holographic QR code cards and a clean golden Instagram "@dropa_oficial" badge mockup. Clean uncluttered top space for headline: "MONETIZE SEUS SEGUIDORES EM Canaã dos Carajás COM CAÇADAS REAIS" and bold golden highlight "FIQUE COM 90% DAS INSCRIÇÕES • CRIE COM IA". Crisp studio rim lighting, luxury visual quality.</pre>
+            <div class="pt-note"><strong>Uso:</strong> Anúncio patrocinado (Meta Ads) e carrossel institucional para atrair influenciadores e produtores de eventos locais.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill green">Instagram Stories 9:16 • Bastidores Studio + PDF QR</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text">Vertical 9:16 Instagram Story creative (1080x1920) showing an overhead angled realistic studio desk scene: a tablet running dark teal "Dropa Studio" AI expedition builder alongside crisp printed black-and-gold QR Code treasure cards on matte paper, an iced coffee, and a neon emerald-gold compass pin. Clean upper and lower dark vignette zones leaving space for text overlay: "MONTE SEU DESAFIO COM IA, IMPRIMA OS QR CODES E DIVULGUE NOS STORIES" and bottom Instagram link sticker area ("ACESSAR DROPA STUDIO"). Sharp commercial lifestyle photography.</pre>
+            <div class="pt-note"><strong>Uso:</strong> Mostrar como é simples tirar a ideia do papel usando Forja IA + Exportador PDF QR no Dropa Studio.</div>
+          </div>
+
+          <div class="prompt-card">
+            <div class="prompt-top">
+              <span class="time-pill">Instagram 1:1 / Stories • Prova Social do Vencedor</span>
+              <button class="btn-copy" onclick="copyPrompt(this)">Copiar Prompt</button>
+            </div>
+            <pre class="prompt-text" data-tpl='Luxury dark emerald (#0B1115 to #005861) celebratory winner announcement template for Instagram (1080x1350), inspired by an elite digital passport card. Glowing golden 3D trophy resting on obsidian glass beside floating golden light sparkles and a crisp teal-gold compass emblem seal at top. Large clean centered dark glass card panel ready to showcase a winner photo and badge ("{{EVENTO}} • {{PREMIO}} LIBERADO VIA PIX • POR {{INSTAGRAM}}"). Dramatic golden volumetric rim light, ultra-clean composition.'>Luxury dark emerald (#0B1115 to #005861) celebratory winner announcement template for Instagram (1080x1350), inspired by an elite digital passport card. Glowing golden 3D trophy resting on obsidian glass beside floating golden light sparkles and a crisp teal-gold compass emblem seal at top. Large clean centered dark glass card panel ready to showcase a winner photo and badge ("Caçada Relâmpago • R$ 1.500 no Pix LIBERADO VIA PIX • POR @dropa_oficial"). Dramatic golden volumetric rim light, ultra-clean composition.</pre>
+            <div class="pt-note"><strong>Uso:</strong> Post semanal de prova social celebrando ganhadores reais para gerar FOMO e confiança imediata em novos jogadores.</div>
+          </div>
+
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <div id="toast" class="toast">Copiado para a área de transferência!</div>
+
+  <script>
+    const BRL = (v) =>
+      new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v || 0);
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.innerText = message || 'Copiado para a área de transferência!';
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 1900);
+    }
+
+    function writeClipboard(text, btn, toastMsg) {
+      const done = () => {
+        if (btn) {
+          btn.classList.add('copied');
+          const oldText = btn.innerText;
+          btn.innerText = 'Copiado!';
+          setTimeout(() => {
+            btn.classList.remove('copied');
+            btn.innerText = oldText;
+          }, 1800);
+        }
+        showToast(toastMsg);
+      };
+
+      const fallbackCopy = () => {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        done();
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(done).catch(fallbackCopy);
+      } else {
+        fallbackCopy();
+      }
+    }
+
+    function copyPrompt(btn) {
+      const card = btn.closest('.prompt-card');
+      const text = card.querySelector('.prompt-text').innerText;
+      writeClipboard(text, btn, 'Prompt copiado para a área de transferência!');
+    }
+
+    function filterCampaigns(cat, activeBtn) {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      activeBtn.classList.add('active');
+      document.querySelectorAll('.campaign-block[data-cat]').forEach(block => {
+        if (cat === 'all' || block.dataset.cat === cat) {
+          block.style.display = 'block';
+        } else {
+          block.style.display = 'none';
+        }
+      });
+    }
+
+    function recalc() {
+      const players = Number(document.getElementById('in-players').value) || 0;
+      const ticket = Number(document.getElementById('in-ticket').value) || 0;
+      const feePct = Number(document.getElementById('in-fee').value) || 0;
+      const prize = Number(document.getElementById('in-prize').value) || 0;
+      const radarPct = Number(document.getElementById('in-radar').value) || 0;
+      const hintPct = Number(document.getElementById('in-hint').value) || 0;
+      const arPct = Number(document.getElementById('in-ar').value) || 0;
+
+      document.getElementById('val-players').innerText = players;
+      document.getElementById('val-ticket').innerText = ticket <= 0 ? 'Grátis (R$ 0,00)' : BRL(ticket);
+      document.getElementById('val-fee').innerText = `${feePct}%`;
+      document.getElementById('val-prize').innerText = BRL(prize);
+      document.getElementById('val-radar').innerText = `${radarPct}%`;
+      document.getElementById('val-hint').innerText = `${hintPct}%`;
+      document.getElementById('val-ar').innerText = `${arPct}%`;
+
+      const gross = players * ticket;
+      const platformFee = gross * (feePct / 100);
+      const creatorGross = gross - platformFee;
+      const creatorProfit = creatorGross - prize;
+
+      const radarRev = Math.round(players * (radarPct / 100)) * 2.99;
+      const hintRev = Math.round(players * (hintPct / 100)) * 5.00;
+      const arRev = Math.round(players * (arPct / 100)) * 15.00;
+      const extras = radarRev + hintRev + arRev;
+      const totalPlatform = platformFee + extras;
+
+      document.getElementById('out-gross').innerText = BRL(gross);
+      document.getElementById('out-fee-pct').innerText = `${feePct}%`;
+      document.getElementById('out-platform-fee').innerText = BRL(platformFee);
+      document.getElementById('out-creator-gross').innerText = BRL(creatorGross);
+      const profitEl = document.getElementById('out-creator-profit');
+      profitEl.innerText = BRL(creatorProfit);
+      profitEl.style.color = creatorProfit >= 0 ? 'var(--green)' : 'var(--red)';
+      document.getElementById('out-extras').innerText = BRL(extras);
+      document.getElementById('out-total-platform').innerText = BRL(totalPlatform);
+    }
+
+    function resetCalc() {
+      document.getElementById('in-players').value = 300;
+      document.getElementById('in-ticket').value = 19.9;
+      document.getElementById('in-fee').value = 10;
+      document.getElementById('in-prize').value = 1500;
+      document.getElementById('in-radar').value = 20;
+      document.getElementById('in-hint').value = 10;
+      document.getElementById('in-ar').value = 5;
+      recalc();
+    }
+
+    const CHECKLIST_STORAGE_KEY = 'oenigma_launch_checklist_v1';
+
+    function updateChecklist() {
+      const boxes = document.querySelectorAll('#checklist-lancamento input[type="checkbox"]');
+      const state = {};
+      let done = 0;
+      boxes.forEach(cb => {
+        state[cb.dataset.checkId] = cb.checked;
+        if (cb.checked) done += 1;
+        cb.closest('.check-item').classList.toggle('done', cb.checked);
+      });
+      const total = boxes.length || 1;
+      document.getElementById('check-status').innerText = `${done} de ${total} etapas concluídas`;
+      document.getElementById('check-fill').style.width = `${Math.round((done / total) * 100)}%`;
+      try {
+        localStorage.setItem(CHECKLIST_STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function restoreChecklist() {
+      try {
+        const raw = localStorage.getItem(CHECKLIST_STORAGE_KEY);
+        if (!raw) { updateChecklist(); return; }
+        const saved = JSON.parse(raw);
+        document.querySelectorAll('#checklist-lancamento input[type="checkbox"]').forEach(cb => {
+          if (saved[cb.dataset.checkId] === true) cb.checked = true;
+        });
+      } catch (_) {}
+      updateChecklist();
+    }
+
+    function resetChecklist() {
+      document.querySelectorAll('#checklist-lancamento input[type="checkbox"]').forEach(cb => {
+        cb.checked = false;
+      });
+      updateChecklist();
+    }
+
+    function applyPromptVars() {
+      const city = document.getElementById('var-city').value.trim() || 'sua cidade';
+      const eventName = document.getElementById('var-event').value.trim() || 'Caçada Relâmpago';
+      const prize = document.getElementById('var-prize').value.trim() || 'R$ 1.500 no Pix';
+      const igRaw = document.getElementById('var-ig').value.trim() || '@dropa_oficial';
+      const ig = igRaw.startsWith('@') ? igRaw : `@${igRaw}`;
+      const ref = (document.getElementById('var-ref').value.trim() || 'ENIGMA-VIP100').toUpperCase();
+
+      document.querySelectorAll('[data-tpl]').forEach(el => {
+        el.textContent = el.getAttribute('data-tpl')
+          .replace(/\{\{CIDADE\}\}/g, city)
+          .replace(/\{\{EVENTO\}\}/g, eventName)
+          .replace(/\{\{PREMIO\}\}/g, prize)
+          .replace(/\{\{INSTAGRAM\}\}/g, ig)
+          .replace(/\{\{REF\}\}/g, ref);
+      });
+    }
+
+    function resetPromptVars() {
+      document.getElementById('var-city').value = 'Canaã dos Carajás';
+      document.getElementById('var-event').value = 'Caçada Relâmpago';
+      document.getElementById('var-prize').value = 'R$ 1.500 no Pix';
+      document.getElementById('var-ig').value = '@dropa_oficial';
+      document.getElementById('var-ref').value = 'ENIGMA-VIP100';
+      applyPromptVars();
+    }
+
+    function buildMarkdownExport() {
+      const lines = [
+        '# Dropa — Dossiê de Negócio, Rentabilidade, Regras & Prompts Google Flow / Instagram',
+        '',
+        '## 1. Visão Geral & Portais',
+        '- **App Jogador (APK + Web `/oenigma/`):** CPF + Data de Nascimento imutáveis, eventos Clássico e Ache & Ganhe, prêmios reais via Pix (chave CPF) ou objetos.',
+        '- **Dropa Studio (`/oenigma/studio/`):** Forja IA, Copiloto IA, Exportador PDF QR, Playtest, Analytics líquido e Instagram (`@`) obrigatório no card.',
+        '- **Admin Web (`/oenigma/admin/`):** Moderação, taxas por criador (`commissionRate`), banners Home e auditoria antifraude.',
+        '',
+        '## 2. Simulação Atual de Rentabilidade',
+        `- **Inscritos:** ${document.getElementById('val-players').innerText}`,
+        `- **Ingresso:** ${document.getElementById('val-ticket').innerText}`,
+        `- **Bilheteria Bruta:** ${document.getElementById('out-gross').innerText}`,
+        `- **Taxa Plataforma (${document.getElementById('out-fee-pct').innerText}):** ${document.getElementById('out-platform-fee').innerText}`,
+        `- **Repasse Criador:** ${document.getElementById('out-creator-gross').innerText} | **Lucro pós-prêmio:** ${document.getElementById('out-creator-profit').innerText}`,
+        `- **Extras In-Game (Radar R$ 2,99 / Mapa R$ 4,99 / Dicas ~R$ 5,00 / Visão AR R$ 15,00):** ${document.getElementById('out-extras').innerText}`,
+        `- **Receita Total Plataforma:** ${document.getElementById('out-total-platform').innerText}`,
+        '',
+        '## 3. Regras de Negócio & Segurança Zero-Trust',
+        '- Comissão padrão 10% (90% líquido ao criador); Saque mínimo R$ 5,00 restrito ao Pix CPF titular.',
+        '- Loop viral `?ref=`: +R$ 2,00 e +50 XP automáticos no cadastro para indicador e convidado (bloqueio de autoindicação por ID e CPF).',
+        '- Radar protege coordenadas exatas por buckets (`< 150m` / 100m); premiação usa lock atômico compare-and-verify.',
+        '',
+        '## 4. Prompts Personalizados & Scripts Comerciais',
+        ''
+      ];
+
+      document.querySelectorAll('.campaign-block').forEach(block => {
+        const heading = block.querySelector('.campaign-head h3');
+        if (heading) lines.push(`### ${heading.innerText}`, '');
+        block.querySelectorAll('.prompt-card').forEach(card => {
+          const title = card.querySelector('.time-pill')?.innerText || 'Prompt';
+          const body = card.querySelector('.prompt-text')?.innerText || '';
+          lines.push(`#### ${title}`, '```text', body, '```', '');
+        });
+      });
+
+      return lines.join('\n');
+    }
+
+    function copyMarkdown(btn) {
+      writeClipboard(buildMarkdownExport(), btn, 'Markdown (.md) completo copiado!');
+    }
+
+    function downloadMarkdown() {
+      const md = buildMarkdownExport();
+      const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'oenigma_negocio_e_prompts.md';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Arquivo .MD baixado!');
+    }
+
+    recalc();
+    restoreChecklist();
+    applyPromptVars();
+  </script>
+</body>
+</html>

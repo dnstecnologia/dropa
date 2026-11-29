@@ -113,7 +113,8 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
                         const OEnigmaAdminLogo(
                           size: LogoSize.medium,
                           isVertical: true,
-                          customSubtitle: 'STUDIO CREATOR MOBILE',
+                          badgeLabel: 'STUDIO',
+                          customSubtitle: 'DROPA STUDIO',
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -278,7 +279,7 @@ class _CreatorProfileScreenState extends ConsumerState<CreatorProfileScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'STUDIO CREATOR MOBILE-FIRST',
+                                'DROPA STUDIO • MOBILE-FIRST',
                                 style: GoogleFonts.cinzel(
                                   color: Colors.white,
                                   fontSize: 12,

@@ -98,7 +98,7 @@ class OnboardingScreen extends StatelessWidget {
               globalBackgroundColor: Colors.transparent,
               pages: [
                 PageViewModel(
-                  title: "Bem-vindo ao O Enigma!",
+                  title: "Bem-vindo ao Dropa!",
                   body:
                       "A maior caçada ao tesouro digital da sua cidade. Prepare-se para desvendar mistérios e ganhar prêmios reais via Pix.",
                   image: Center(

@@ -125,7 +125,7 @@ class AuthRepository {
           return null;
         } else {
           await loggedUser.logout();
-          return 'Acesso restrito ao Backoffice da equipe interna. Criadores devem acessar pelo Studio Creator Mobile.';
+          return 'Acesso restrito ao Backoffice da equipe interna. Criadores devem acessar pelo Dropa Studio.';
         }
       } else {
         return response.error?.message ?? "Ocorreu um erro desconhecido.";

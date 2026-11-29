@@ -1298,7 +1298,7 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
     final String statusText = _aiHasKey
         ? (_aiSource == 'env'
             ? 'Ativa via variável GEMINI_API_KEY ($_aiMaskedKey)'
-            : 'Ativa via Painel Admin ($_aiMaskedKey)')
+            : 'Ativa via Dropa Admin ($_aiMaskedKey)')
         : 'Chave Gemini ainda não configurada no servidor';
 
     return Container(
@@ -1339,7 +1339,7 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
                 Row(
                   children: [
                     Text(
-                      'IA GENERATIVA • STUDIO CREATOR (GEMINI)',
+                      'IA GENERATIVA • DROPA STUDIO (GEMINI)',
                       style: GoogleFonts.inter(
                         color: AppColors.amareloVale,
                         fontSize: 10.5,
@@ -1434,7 +1434,7 @@ class _AdminGatewaysScreenState extends State<AdminGatewaysScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'A chave de API do Gemini fica protegida no Back4App e alimenta a Forja com IA do Studio Creator.',
+                  'A chave de API do Gemini fica protegida no Back4App e alimenta a Forja com IA do Dropa Studio.',
                   style: GoogleFonts.inter(
                     color: AppColors.cinzaMedio,
                     fontSize: 12,

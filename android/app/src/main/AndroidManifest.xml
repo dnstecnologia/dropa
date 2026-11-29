@@ -11,7 +11,7 @@
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
 
     <application
-        android:label="Enigma City"
+        android:label="Dropa"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
 

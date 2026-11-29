@@ -570,7 +570,7 @@ class _CreatorEnigmaEditorScreenState
     try {
       final res = await ref.read(creatorRepositoryProvider).generateEnigmaCopilot(
             mode: mode,
-            eventName: 'Expedição O Enigma',
+            eventName: 'Expedição Dropa',
             eventLocation: 'Brasil',
             eventType: widget.eventType,
             prompt: promptCtrl.text.trim(),
@@ -644,7 +644,7 @@ class _CreatorEnigmaEditorScreenState
     try {
       final res = await ref.read(creatorRepositoryProvider).generateEnigmaCopilot(
             mode: 'hints_only',
-            eventName: 'Expedição O Enigma',
+            eventName: 'Expedição Dropa',
             eventLocation: 'Brasil',
             eventType: widget.eventType,
             existingTitle: _titleCtrl.text.trim(),

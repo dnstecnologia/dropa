@@ -77,7 +77,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           children: [
             const StudioGlassHeader(
-              title: 'STUDIO CREATOR',
+              title: 'DROPA STUDIO',
               badgeLabel: 'MODO CRIADOR • MOBILE',
               badgeIcon: FontAwesomeIcons.wandMagicSparkles,
               badgeColor: AppColors.amareloVale,

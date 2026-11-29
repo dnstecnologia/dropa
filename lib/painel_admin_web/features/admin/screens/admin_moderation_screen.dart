@@ -580,7 +580,7 @@ class _AdminModerationScreenState extends ConsumerState<AdminModerationScreen> {
                   ),
                 ),
                 Text(
-                  'Auditoria de eventos publicados pelos criadores no Studio Creator Mobile (somente moderação).',
+                  'Auditoria de eventos publicados pelos criadores no Dropa Studio (somente moderação).',
                   style: GoogleFonts.inter(
                     color: AppColors.cinzaMedio,
                     fontSize: 11,

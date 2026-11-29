@@ -110,7 +110,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ],
         ),
         content: Text(
-          'Sua conta de Explorador é autenticada confirmando o CPF e a Data de Nascimento cadastrados na criação da conta.\n\n• Apenas 1 conta de Explorador é permitida por CPF.\n• Saques via Pix são liberados exclusivamente para o mesmo CPF titular.\n• Contas de Criador possuem acesso separado no Studio Creator.',
+          'Sua conta de Explorador é autenticada confirmando o CPF e a Data de Nascimento cadastrados na criação da conta.\n\n• Apenas 1 conta de Explorador é permitida por CPF.\n• Saques via Pix são liberados exclusivamente para o mesmo CPF titular.\n• Contas de Criador possuem acesso separado no Dropa Studio.',
           style: GoogleFonts.inter(
             color: AppColors.cinzaMedio,
             fontSize: 13,
@@ -338,7 +338,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ),
         const SizedBox(height: 14),
         Text(
-          'ENIGMA CITY',
+          'DROPA',
           style: GoogleFonts.cinzel(
             fontSize: 25,
             fontWeight: FontWeight.w900,
@@ -620,7 +620,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Primeira vez no Enigma City?',
+                    'Primeira vez no Dropa?',
                     style: GoogleFonts.inter(
                       color: AppColors.cinzaMedio,
                       fontSize: 11.5,

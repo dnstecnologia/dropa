@@ -118,7 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           if (!isPlatformAdmin) {
             setState(() {
               _errorMessage =
-                  'Acesso Restrito: Backoffice exclusivo da equipe interna (Criadores usam o Studio Creator Mobile).';
+                  'Acesso Restrito: Backoffice exclusivo da equipe interna (Criadores usam o Dropa Studio).';
               _isLoading = false;
             });
             ScaffoldMessenger.of(context).showSnackBar(
@@ -919,7 +919,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Widget _buildFooterCredits() {
     return Text(
-      'O Enigma • Sistema Tático de Operações © 2026',
+      'Dropa Admin • Sistema Tático de Operações © 2026',
       style: GoogleFonts.inter(
         color: Colors.white.withValues(alpha: 0.35),
         fontSize: 11,

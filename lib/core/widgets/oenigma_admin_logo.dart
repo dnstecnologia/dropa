@@ -4,13 +4,14 @@ import 'package:oenigma/core/utils/app_colors.dart';
 
 enum LogoSize { compact, medium, large, hero }
 
-/// Logo Oficial Vetorial e Moderna do O Enigma (Painel Admin)
+/// Logo Oficial Vetorial e Moderna do Ecossistema Dropa (Admin e Studio)
 /// Criada sob medida com bússola tática estelar, anéis holográficos e tipografia premium.
 class OEnigmaAdminLogo extends StatelessWidget {
   final LogoSize size;
   final bool isVertical;
   final bool showBadge;
   final String? customSubtitle;
+  final String badgeLabel;
 
   const OEnigmaAdminLogo({
     super.key,
@@ -18,6 +19,7 @@ class OEnigmaAdminLogo extends StatelessWidget {
     this.isVertical = false,
     this.showBadge = true,
     this.customSubtitle,
+    this.badgeLabel = 'ADMIN',
   });
 
   @override
@@ -69,7 +71,7 @@ class OEnigmaAdminLogo extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'O ENIGMA',
+                'DROPA',
                 style: GoogleFonts.poppins(
                   color: Colors.white,
                   fontSize: titleFontSize,
@@ -77,27 +79,29 @@ class OEnigmaAdminLogo extends StatelessWidget {
                   letterSpacing: size == LogoSize.compact ? 1.0 : 1.5,
                 ),
               ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.amareloVale.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(
-                    color: AppColors.amareloVale.withValues(alpha: 0.4),
-                    width: 1,
+              if (showBadge) ...[
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.amareloVale.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(
+                      color: AppColors.amareloVale.withValues(alpha: 0.4),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    badgeLabel,
+                    style: GoogleFonts.poppins(
+                      color: AppColors.amareloVale,
+                      fontSize: subtitleFontSize + 1,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                    ),
                   ),
                 ),
-                child: Text(
-                  'ADM',
-                  style: GoogleFonts.poppins(
-                    color: AppColors.amareloVale,
-                    fontSize: subtitleFontSize + 1,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 1.0,
-                  ),
-                ),
-              ),
+              ],
             ],
           ),
         ),
