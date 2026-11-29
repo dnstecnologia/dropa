@@ -196,16 +196,15 @@ class _HunterShareCardState extends State<HunterShareCard> {
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
+                            width: 32,
+                            height: 32,
+                            decoration: const BoxDecoration(
                               shape: BoxShape.circle,
-                              color: AppColors.amareloVale.withValues(alpha: 0.15),
-                              border: Border.all(color: AppColors.amareloVale, width: 1),
                             ),
-                            child: const FaIcon(
-                              FontAwesomeIcons.compass,
-                              color: AppColors.amareloVale,
-                              size: 16,
+                            child: Image.asset(
+                              'assets/images/compass_icon.png',
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.medium,
                             ),
                           ),
                           const SizedBox(width: 8),

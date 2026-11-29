@@ -90,14 +90,18 @@ flutter:
 # =======================================================
 flutter_launcher_icons:
   android: "launcher_icon"
+  adaptive_icon_background: "#0B1115"
+  adaptive_icon_foreground: "assets/icon/compass_icon_adaptive.png"
   ios: true
+  remove_alpha_ios: true
+  background_color_ios: "#0B1115"
   image_path: "assets/icon/compass_icon.png"
   min_sdk_android: 21
   web:
     generate: true
     image_path: "assets/icon/compass_icon.png"
-    background_color: "#000000"
-    theme_color: "#000000"
+    background_color: "#0B1115"
+    theme_color: "#0B1115"
   windows:
     generate: true
     icon_size: 48

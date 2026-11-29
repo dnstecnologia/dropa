@@ -102,9 +102,30 @@ class OnboardingScreen extends StatelessWidget {
                   body:
                       "A maior caçada ao tesouro digital da sua cidade. Prepare-se para desvendar mistérios e ganhar prêmios reais via Pix.",
                   image: Center(
-                    child: _buildIconBadge(
-                      FontAwesomeIcons.compass,
-                      AppColors.verdeVale,
+                    child: Container(
+                      width: 140,
+                      height: 140,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFF0A161B),
+                        boxShadow: [
+                          BoxShadow(
+                            color: AppColors.verdeVale.withValues(alpha: 0.30),
+                            blurRadius: 24,
+                            spreadRadius: 4,
+                          ),
+                          BoxShadow(
+                            color: AppColors.amareloVale.withValues(alpha: 0.15),
+                            blurRadius: 18,
+                          ),
+                        ],
+                      ),
+                      child: Image.asset(
+                        'assets/images/compass_icon.png',
+                        fit: BoxFit.contain,
+                        filterQuality: FilterQuality.medium,
+                      ),
                     ),
                   ),
                   decoration: pageDecoration,

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
@@ -206,167 +205,14 @@ class _OEnigmaEmblem extends StatelessWidget {
           ),
         ],
       ),
-      child: CustomPaint(
-        size: Size(size, size),
-        painter: _EmblemPainter(),
+      child: Image.asset(
+        'assets/images/compass_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.contain,
+        filterQuality: FilterQuality.medium,
       ),
     );
   }
-}
-
-class _EmblemPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2;
-
-    // 1. Fundo Gradiente Escuro
-    final bgPaint = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          const Color(0xFF14262A),
-          const Color(0xFF0A1316),
-          const Color(0xFF060B0C),
-        ],
-        stops: const [0.0, 0.7, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: radius));
-    canvas.drawCircle(center, radius, bgPaint);
-
-    // 2. Anel Externo Verde-Vale
-    final outerRingPaint = Paint()
-      ..color = AppColors.verdeVale.withValues(alpha: 0.8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.5, size.width * 0.035);
-    canvas.drawCircle(center, radius * 0.92, outerRingPaint);
-
-    // 3. Anel Interno Amarelo-Vale Pontilhado/Fino
-    final innerRingPaint = Paint()
-      ..color = AppColors.amareloVale.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.0, size.width * 0.02);
-    canvas.drawCircle(center, radius * 0.72, innerRingPaint);
-
-    // 4. Marcadores Cardeais (N, S, L, O)
-    final tickPaint = Paint()
-      ..color = AppColors.verdeValeLight.withValues(alpha: 0.7)
-      ..strokeWidth = math.max(1.2, size.width * 0.025)
-      ..strokeCap = StrokeCap.round;
-
-    final tickLen = radius * 0.14;
-    // Top
-    canvas.drawLine(
-      Offset(center.dx, center.dy - radius * 0.88),
-      Offset(center.dx, center.dy - radius * 0.88 + tickLen),
-      tickPaint,
-    );
-    // Bottom
-    canvas.drawLine(
-      Offset(center.dx, center.dy + radius * 0.88),
-      Offset(center.dx, center.dy + radius * 0.88 - tickLen),
-      tickPaint,
-    );
-    // Left
-    canvas.drawLine(
-      Offset(center.dx - radius * 0.88, center.dy),
-      Offset(center.dx - radius * 0.88 + tickLen, center.dy),
-      tickPaint,
-    );
-    // Right
-    canvas.drawLine(
-      Offset(center.dx + radius * 0.88, center.dy),
-      Offset(center.dx + radius * 0.88 - tickLen, center.dy),
-      tickPaint,
-    );
-
-    // 5. Estrela da Bússola / Pontas do Enigma (Losango Facetado)
-    final starRadius = radius * 0.58;
-    final starRadiusMinor = radius * 0.18;
-
-    // Ponta Norte (Dourada / Amarelo Vale)
-    final northPath = Path()
-      ..moveTo(center.dx, center.dy - starRadius)
-      ..lineTo(center.dx + starRadiusMinor, center.dy)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final northPaint = Paint()..color = AppColors.amareloVale;
-    canvas.drawPath(northPath, northPaint);
-
-    final northLeftPath = Path()
-      ..moveTo(center.dx, center.dy - starRadius)
-      ..lineTo(center.dx - starRadiusMinor, center.dy)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final northLeftPaint = Paint()..color = AppColors.amareloValeDark;
-    canvas.drawPath(northLeftPath, northLeftPaint);
-
-    // Ponta Sul (Verde Vale)
-    final southPath = Path()
-      ..moveTo(center.dx, center.dy + starRadius)
-      ..lineTo(center.dx + starRadiusMinor, center.dy)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final southPaint = Paint()..color = AppColors.verdeVale;
-    canvas.drawPath(southPath, southPaint);
-
-    final southLeftPath = Path()
-      ..moveTo(center.dx, center.dy + starRadius)
-      ..lineTo(center.dx - starRadiusMinor, center.dy)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final southLeftPaint = Paint()..color = AppColors.verdeValeDark;
-    canvas.drawPath(southLeftPath, southLeftPaint);
-
-    // Ponta Leste (Horizontal Direita)
-    final eastPath = Path()
-      ..moveTo(center.dx + starRadius, center.dy)
-      ..lineTo(center.dx, center.dy - starRadiusMinor)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final eastPaint = Paint()..color = AppColors.verdeValeLight.withValues(alpha: 0.9);
-    canvas.drawPath(eastPath, eastPaint);
-
-    final eastBottomPath = Path()
-      ..moveTo(center.dx + starRadius, center.dy)
-      ..lineTo(center.dx, center.dy + starRadiusMinor)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final eastBottomPaint = Paint()..color = AppColors.verdeVale;
-    canvas.drawPath(eastBottomPath, eastBottomPaint);
-
-    // Ponta Oeste (Horizontal Esquerda)
-    final westPath = Path()
-      ..moveTo(center.dx - starRadius, center.dy)
-      ..lineTo(center.dx, center.dy - starRadiusMinor)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final westPaint = Paint()..color = AppColors.cinzaMedio;
-    canvas.drawPath(westPath, westPaint);
-
-    final westBottomPath = Path()
-      ..moveTo(center.dx - starRadius, center.dy)
-      ..lineTo(center.dx, center.dy + starRadiusMinor)
-      ..lineTo(center.dx, center.dy)
-      ..close();
-    final westBottomPaint = Paint()..color = const Color(0xFF2C3E42);
-    canvas.drawPath(westBottomPath, westBottomPaint);
-
-    // 6. Núcleo de Diamante / Cristal Central
-    final coreRadius = radius * 0.16;
-    final corePaint = Paint()
-      ..shader = const RadialGradient(
-        colors: [Colors.white, AppColors.amareloVale, AppColors.verdeVale],
-        stops: [0.0, 0.5, 1.0],
-      ).createShader(Rect.fromCircle(center: center, radius: coreRadius));
-    canvas.drawCircle(center, coreRadius, corePaint);
-
-    final coreBorder = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = math.max(1.0, size.width * 0.02);
-    canvas.drawCircle(center, coreRadius, coreBorder);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 

@@ -114,28 +114,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     return Column(
       children: [
         Container(
-          width: 78,
-          height: 78,
+          width: 82,
+          height: 82,
+          padding: const EdgeInsets.all(3),
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: EnigmaStudioTokens.surface,
-            border: Border.all(
-              color: AppColors.amareloVale.withValues(alpha: 0.45),
-              width: 1.5,
-            ),
             boxShadow: [
               BoxShadow(
-                color: AppColors.amareloVale.withValues(alpha: 0.16),
+                color: AppColors.verdeVale.withValues(alpha: 0.22),
                 blurRadius: 20,
+              ),
+              BoxShadow(
+                color: AppColors.amareloVale.withValues(alpha: 0.16),
+                blurRadius: 16,
               ),
             ],
           ),
-          child: const Center(
-            child: FaIcon(
-              FontAwesomeIcons.compassDrafting,
-              color: AppColors.amareloVale,
-              size: 30,
-            ),
+          child: Image.asset(
+            'assets/images/compass_icon.png',
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.medium,
           ),
         ),
         const SizedBox(height: 16),
