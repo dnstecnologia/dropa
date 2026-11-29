@@ -4,7 +4,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class CooldownDialog extends StatefulWidget {
@@ -31,7 +30,6 @@ class _CooldownDialogState extends State<CooldownDialog> {
   @override
   void initState() {
     super.initState();
-    SoundService.playError();
     _startTimer();
   }
 
@@ -80,7 +78,6 @@ class _CooldownDialogState extends State<CooldownDialog> {
       if (response.success && response.result != null) {
         final data = Map<String, dynamic>.from(response.result as Map);
         if (data['success'] == true) {
-          SoundService.playSuccess();
           if (mounted) {
             _timer?.cancel();
             widget.onCooldownFinished();

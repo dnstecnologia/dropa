@@ -3,7 +3,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 import 'package:oenigma/app_cliente/features/enigma/widgets/tactical_tools_onboarding_banner.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class ArsenalToolItem {
@@ -74,7 +73,6 @@ class HunterArsenalSheet extends StatefulWidget {
     double mapPrice = 4.99,
     required VoidCallback onToolsUpdated,
   }) async {
-    SoundService.playOpen();
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -197,7 +195,6 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
     if (_purchasingToolId != null) return;
 
     if (_balance < item.price) {
-      SoundService.playError();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('Saldo insuficiente (R\$ ${_balance.toStringAsFixed(2).replaceAll('.', ',')}). Faça uma recarga via Pix.'),
@@ -223,7 +220,6 @@ class _HunterArsenalSheetState extends State<HunterArsenalSheet> {
       if (response.success && response.result != null) {
         final data = Map<String, dynamic>.from(response.result as Map);
         if (data['success'] == true) {
-          SoundService.playReward();
           await _loadBalance();
           widget.onToolsUpdated();
           if (mounted) {

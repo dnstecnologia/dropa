@@ -13,7 +13,6 @@ import 'package:oenigma/app_cliente/features/ranking/widgets/ranking_podium.dart
 import 'package:oenigma/app_cliente/features/ranking/widgets/user_rank_highlight_card.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/ranking_player_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class RankingScreen extends ConsumerStatefulWidget {
@@ -43,7 +42,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   void initState() {
     super.initState();
     _confettiController = ConfettiController(duration: const Duration(seconds: 3));
-    SoundService.playBadge();
     if (widget.availableEvents.isNotEmpty) {
       _selectedEventId = widget.availableEvents.first.id;
       _calculateRankingForSelectedEvent();
@@ -334,7 +332,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
             color: AppColors.amareloVale,
             backgroundColor: const Color(0xFF131D24),
             onRefresh: () async {
-              SoundService.playScan();
               ref.invalidate(homeEventsProvider);
               await ref.read(homeEventsProvider.future);
               _calculateRankingForSelectedEvent();
@@ -389,7 +386,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                         size: 16,
                       ),
                       onPressed: () {
-                        SoundService.playVictory();
                         _confettiController.play();
                       },
                     ),
@@ -428,7 +424,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                           availableEvents: widget.availableEvents,
                           onChanged: (String? newValue) {
                             if (newValue != null && newValue != _selectedEventId) {
-                              SoundService.playClick();
                               setState(() {
                                 _selectedEventId = newValue;
                                 _calculateRankingForSelectedEvent();
@@ -568,7 +563,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
                                   ),
                                   onChanged: (value) {
                                     if (value != null) {
-                                      SoundService.playClick();
                                       setState(() {
                                         _selectedScopeFilter = value;
                                       });
@@ -814,7 +808,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
       child: GestureDetector(
         onTap: () {
           if (!isSelected) {
-            SoundService.playClick();
           }
           setState(() {
             _selectedTimeFilter = key;

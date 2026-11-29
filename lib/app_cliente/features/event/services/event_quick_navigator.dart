@@ -11,7 +11,6 @@ import 'package:oenigma/app_cliente/features/event/screens/lobby_find_and_win_sc
 import 'package:oenigma/core/models/enigma_model.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/phase_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Roteamento expresso de eventos: elimina telas intermediárias redundantes
@@ -87,7 +86,6 @@ class EventQuickNavigator {
             'hintsPurchased': [],
           };
         }
-        SoundService.playSuccess();
         HapticFeedback.mediumImpact();
         if (!context.mounted) return;
         await openFindAndWinDirect(
@@ -100,7 +98,6 @@ class EventQuickNavigator {
         return;
       } on ParseError catch (e) {
         if (!context.mounted) return;
-        SoundService.playError();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(e.message),

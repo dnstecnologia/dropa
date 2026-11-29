@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,9 +14,14 @@ void main() {
     GoogleFonts.config.allowRuntimeFetching = false;
   });
 
-  EventModel sampleEvent({bool isFree = true, bool isSubscribed = false}) {
+  EventModel sampleEvent({
+    String id = 'ev_test_1',
+    bool isFree = true,
+    String prizeType = 'dinheiro',
+    String? prizeImageUrl,
+  }) {
     return EventModel(
-      id: 'ev_test_1',
+      id: id,
       name: 'Caçada Relâmpago Muito Longa Para Testar Overflow Horizontal',
       prize: 'R\$ 1.500,00',
       price: isFree ? 0.0 : 19.90,
@@ -26,7 +32,8 @@ void main() {
       status: 'open',
       playerCount: 42,
       eventType: 'find_and_win',
-      prizeType: 'dinheiro',
+      prizeType: prizeType,
+      prizeImageUrl: prizeImageUrl,
       difficulty: 'MÉDIA',
       creatorName: 'Criador Teste',
       creatorInstagram: '@criador_super_extenso_teste',
@@ -126,5 +133,135 @@ void main() {
     expect(find.text('COMO FUNCIONAM OS SENSORES'), findsNothing);
     final prefs = await SharedPreferences.getInstance();
     expect(prefs.getBool('seen_tactical_tools_onboarding_v1'), isTrue);
+  });
+
+  testWidgets('Grid EventCard omits event image even when prizeType is objeto with image URL',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 170,
+              height: 170,
+              child: EventCard(
+                event: sampleEvent(
+                  prizeType: 'objeto',
+                  prizeImageUrl: 'https://example.com/prize.png',
+                ),
+                playerData: const {'name': 'Caçador'},
+                onReturn: () {},
+                isGridCompact: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(CachedNetworkImage), findsNothing);
+  });
+
+  testWidgets('Showcase EventCard displays event image when prizeType is objeto with image URL',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 340,
+              height: 250,
+              child: EventCard(
+                event: sampleEvent(
+                  prizeType: 'objeto',
+                  prizeImageUrl: 'https://example.com/prize.png',
+                ),
+                playerData: const {'name': 'Caçador'},
+                onReturn: () {},
+                isGridCompact: false,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(CachedNetworkImage), findsOneWidget);
+  });
+
+  testWidgets('First 4 grid cards remain visible inside 360x640 viewport even with taller banner',
+      (tester) async {
+    final errors = <FlutterErrorDetails>[];
+    final previousOnError = FlutterError.onError;
+    FlutterError.onError = (details) {
+      errors.add(details);
+    };
+    addTearDown(() => FlutterError.onError = previousOnError);
+
+    const double viewportHeight = 640.0;
+    final double bannerHeight = (viewportHeight * 0.215).clamp(124.0, 152.0);
+    final events = List.generate(
+      6,
+      (i) => sampleEvent(id: 'ev_grid_$i'),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: viewportHeight,
+              child: Column(
+                children: [
+                  const SizedBox(height: 62), // Header
+                  SizedBox(height: bannerHeight + 4), // Banner aumentado
+                  const SizedBox(height: 37), // Section header
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, area) {
+                        const double verticalGridPad = 8.0;
+                        const double rowSpacing = 8.0;
+                        final double rowHeight =
+                            ((area.maxHeight - verticalGridPad - rowSpacing) / 2)
+                                .clamp(112.0, 210.0);
+                        return GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                          itemCount: events.length,
+                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 10,
+                            mainAxisSpacing: rowSpacing,
+                            mainAxisExtent: rowHeight,
+                          ),
+                          itemBuilder: (context, index) => EventCard(
+                            key: ValueKey('grid_card_$index'),
+                            event: events[index],
+                            playerData: const {'name': 'Caçador'},
+                            onReturn: () {},
+                            isGridCompact: true,
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(errors, isEmpty);
+    for (int i = 0; i < 4; i++) {
+      final cardFinder = find.byKey(ValueKey('grid_card_$i'));
+      expect(cardFinder, findsOneWidget);
+      final bottom = tester.getBottomRight(cardFinder).dy;
+      expect(bottom, lessThanOrEqualTo(viewportHeight));
+    }
   });
 }

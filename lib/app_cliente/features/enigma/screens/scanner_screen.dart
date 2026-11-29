@@ -7,7 +7,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/widgets/relic_corner_painter.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Lente do Explorador: Câmera limpa com moldura sutil de relíquia e cores Vale.
@@ -30,7 +29,6 @@ class _ScannerScreenState extends State<ScannerScreen>
   @override
   void initState() {
     super.initState();
-    SoundService.playScan();
     _laserController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1800),
@@ -47,7 +45,6 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _toggleTorch() async {
     try {
       await _scannerController.toggleTorch();
-      SoundService.playClick();
       if (mounted) setState(() => _isTorchOn = !_isTorchOn);
       HapticFeedback.selectionClick();
     } catch (_) {}
@@ -57,7 +54,6 @@ class _ScannerScreenState extends State<ScannerScreen>
     try {
       final next = !_isZoomed;
       await _scannerController.setZoomScale(next ? 0.5 : 0.0);
-      SoundService.playClick();
       if (mounted) setState(() => _isZoomed = next);
       HapticFeedback.selectionClick();
     } catch (_) {}
@@ -66,13 +62,11 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _switchCamera() async {
     try {
       await _scannerController.switchCamera();
-      SoundService.playClick();
       HapticFeedback.selectionClick();
     } catch (_) {}
   }
 
   void _openManualCodeSheet() {
-    SoundService.playOpen();
     final textController = TextEditingController();
     showModalBottomSheet(
       context: context,
@@ -227,7 +221,6 @@ class _ScannerScreenState extends State<ScannerScreen>
                 final List<Barcode> barcodes = capture.barcodes;
                 if (barcodes.isNotEmpty && barcodes.first.rawValue != null) {
                   HapticFeedback.heavyImpact();
-                  SoundService.playScan();
                   setState(() {
                     _detectedQRCode = barcodes.first.rawValue;
                   });

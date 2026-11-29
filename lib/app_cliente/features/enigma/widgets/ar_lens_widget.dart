@@ -10,7 +10,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/services/decoy_location_service.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Lente de Realidade Aumentada (substitui a Bússola tradicional):
@@ -231,7 +230,6 @@ class _ArLensWidgetState extends State<ArLensWidget>
     if (isLockedOn && !_wasLockedOn) {
       _wasLockedOn = true;
       HapticFeedback.selectionClick();
-      SoundService.playScan();
     } else if (!isLockedOn && _wasLockedOn) {
       _wasLockedOn = false;
     }
@@ -350,7 +348,6 @@ class _ArLensWidgetState extends State<ArLensWidget>
                         GestureDetector(
                           onTap: () {
                             HapticFeedback.lightImpact();
-                            SoundService.playClick();
                             widget.onExpand!();
                           },
                           child: Container(
@@ -405,7 +402,6 @@ class _ArLensWidgetState extends State<ArLensWidget>
                       return GestureDetector(
                         onTap: () {
                           HapticFeedback.selectionClick();
-                          SoundService.playClick();
                           setState(() => _selectedTargetIndex = idx);
                         },
                         onLongPress: () {

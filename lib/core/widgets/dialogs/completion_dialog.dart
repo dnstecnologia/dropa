@@ -4,7 +4,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/core/widgets/hunter_share_card.dart';
 
@@ -15,11 +14,6 @@ void showCompletionDialog(
   String? eventTitle,
   double prizeWon = 0.0,
 }) {
-  if (isPhaseComplete) {
-    SoundService.playVictory();
-  } else {
-    SoundService.playSuccess();
-  }
 
   showGeneralDialog(
     context: context,

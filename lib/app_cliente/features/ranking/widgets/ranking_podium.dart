@@ -3,7 +3,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'package:oenigma/core/models/ranking_player_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class RankingPodium extends StatelessWidget {
@@ -55,7 +54,6 @@ class RankingPodium extends StatelessWidget {
           place: 2,
           animationDelayMs: 150,
           onTap: () {
-            SoundService.playClick();
             onPlayerTap?.call(top3[1]);
           },
         ),
@@ -73,7 +71,6 @@ class RankingPodium extends StatelessWidget {
           place: 1,
           animationDelayMs: 0,
           onTap: () {
-            SoundService.playVictory();
             onCelebrateFirstPlace?.call();
             onPlayerTap?.call(top3[0]);
           },
@@ -91,7 +88,6 @@ class RankingPodium extends StatelessWidget {
           place: 3,
           animationDelayMs: 300,
           onTap: () {
-            SoundService.playClick();
             onPlayerTap?.call(top3[2]);
           },
         ),

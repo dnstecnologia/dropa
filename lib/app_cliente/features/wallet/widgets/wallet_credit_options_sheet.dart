@@ -10,7 +10,6 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/app_cliente/features/wallet/providers/wallet_provider.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class CreditOptionsSheet extends StatefulWidget {
@@ -39,7 +38,6 @@ class _CreditOptionsSheetState extends State<CreditOptionsSheet> {
   }
 
   void _openPayment(double amount) {
-    SoundService.playClick();
     Navigator.pop(context);
     showModalBottomSheet(
       context: context,
@@ -328,7 +326,6 @@ class _PaymentBottomSheetState extends ConsumerState<PaymentBottomSheet> {
               _isApproved = true;
               _isVerifyingManual = false;
             });
-            SoundService.playReward();
             // Atualiza o estado da carteira no aplicativo imediatamente
             ref.read(authRepositoryProvider).reloadUser().then((_) {
               if (mounted) {
@@ -556,7 +553,6 @@ class _PaymentBottomSheetState extends ConsumerState<PaymentBottomSheet> {
             onPressed: () async {
               if (_copiaCola != null) {
                 await Clipboard.setData(ClipboardData(text: _copiaCola!));
-                SoundService.playCopy();
                 if (mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(

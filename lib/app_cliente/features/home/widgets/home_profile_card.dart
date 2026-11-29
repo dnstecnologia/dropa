@@ -32,8 +32,8 @@ class HomeProfileCard extends StatelessWidget {
         : 'RANK #${wallet.lastEventRank ?? '-'}';
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 2),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
         color: const Color(0xFF131D24),
         borderRadius: BorderRadius.circular(18),

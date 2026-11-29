@@ -7,7 +7,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:oenigma/core/models/event_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/event/providers/event_repository_provider.dart';
 import 'package:oenigma/app_cliente/features/wallet/screens/wallet_screen.dart';
@@ -107,7 +106,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
     try {
       await ref.read(eventRepositoryProvider).subscribeToEvent(widget.event.id);
       if (mounted) {
-        SoundService.playSuccess();
         HapticFeedback.mediumImpact();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -138,7 +136,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
       }
     } on ParseError catch (e) {
       if (mounted) {
-        SoundService.playError();
         HapticFeedback.heavyImpact();
         if (e.message.contains('saldo')) {
           _showInsufficientFundsDialog();
@@ -167,7 +164,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   }
 
   Future<bool?> _showSubscriptionConfirmationDialog() {
-    SoundService.playOpen();
     HapticFeedback.lightImpact();
     return showDialog<bool>(
       context: context,
@@ -198,7 +194,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(context).pop(false);
             },
             child: Text(
@@ -213,7 +208,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           ElevatedButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(context).pop(true);
             },
             style: ElevatedButton.styleFrom(
@@ -239,7 +233,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   }
 
   void _showLoginRequiredDialog() {
-    SoundService.playOpen();
     HapticFeedback.lightImpact();
     showDialog(
       context: context,
@@ -280,7 +273,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(dialogContext).pop();
             },
             child: Text(
@@ -295,7 +287,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           ElevatedButton(
             onPressed: () async {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(dialogContext).pop();
               final loggedIn = await Navigator.push<bool>(
                 context,
@@ -344,7 +335,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   }
 
   void _showInsufficientFundsDialog() {
-    SoundService.playOpen();
     HapticFeedback.lightImpact();
     showDialog(
       context: context,
@@ -384,7 +374,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           TextButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(dialogContext).pop();
             },
             child: Text(
@@ -399,7 +388,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
           ElevatedButton(
             onPressed: () {
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               Navigator.of(dialogContext).pop();
               Navigator.push(
                 context,
@@ -433,7 +421,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
   void _onCtaPressed() {
     if (_isLoading) return;
     HapticFeedback.lightImpact();
-    SoundService.playClick();
 
     if (widget.readOnlyInfo) {
       Navigator.of(context).pop();
@@ -577,7 +564,6 @@ class _EventDetailsScreenState extends ConsumerState<EventDetailsScreen> {
         GestureDetector(
           onTap: () {
             HapticFeedback.lightImpact();
-            SoundService.playClick();
             Navigator.of(context).pop();
           },
           child: Container(

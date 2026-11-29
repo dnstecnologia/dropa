@@ -9,7 +9,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/services/decoy_location_service.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Radar Sonar 360°: Varredura contínua de eco com detecção de proximidade.
@@ -218,7 +217,6 @@ class _RadarWidgetState extends State<RadarWidget>
           _lastHapticTime = now;
           if (i == _selectedTargetIndex) {
             HapticFeedback.lightImpact();
-            SoundService.playClick();
           }
         }
       }
@@ -321,7 +319,6 @@ class _RadarWidgetState extends State<RadarWidget>
                     GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        SoundService.playClick();
                         widget.onExpand!();
                       },
                       child: Container(
@@ -374,7 +371,6 @@ class _RadarWidgetState extends State<RadarWidget>
                         child: GestureDetector(
                           onTap: () {
                             HapticFeedback.selectionClick();
-                            SoundService.playClick();
                             setState(() => _selectedTargetIndex = idx);
                           },
                           onLongPress: () {

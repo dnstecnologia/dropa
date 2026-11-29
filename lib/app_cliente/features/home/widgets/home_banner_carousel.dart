@@ -11,10 +11,12 @@ import 'package:oenigma/core/utils/app_colors.dart';
 
 class HomeBannerCarousel extends StatefulWidget {
   final bool isCompact;
+  final double compactHeight;
 
   const HomeBannerCarousel({
     super.key,
     this.isCompact = true,
+    this.compactHeight = 144.0,
   });
 
   @override
@@ -113,7 +115,7 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
     return GestureDetector(
       onTap: () => _handleBannerTap(banner),
       child: Container(
-        height: 102,
+        height: widget.compactHeight,
         decoration: BoxDecoration(
           gradient: banner.isImageOnly ? null : banner.gradient,
           color: banner.isImageOnly ? const Color(0xFF131D24) : null,
@@ -160,25 +162,26 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                 )
               else if (bgIconData != null)
                 Positioned(
-                  right: hasImage ? 72 : 14,
+                  right: hasImage ? 82 : 14,
                   top: -8,
                   bottom: -8,
                   child: Center(
                     child: FaIcon(
                       bgIconData,
-                      size: 74,
+                      size: (widget.compactHeight * 0.65).clamp(72.0, 96.0),
                       color: Colors.white.withValues(alpha: 0.09),
                     ),
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(16, 10, 14, 10),
                 child: Row(
                   children: [
                     Expanded(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -211,7 +214,7 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.cinzel(
                                       color: AppColors.amareloVale,
-                                      fontSize: 8.5,
+                                      fontSize: 9,
                                       fontWeight: FontWeight.w800,
                                       letterSpacing: 0.8,
                                     ),
@@ -220,29 +223,33 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                               ],
                             ),
                           ),
-                          const SizedBox(height: 5),
+                          const SizedBox(height: 6),
                           Text(
                             headline,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.cinzel(
                               color: Colors.white,
-                              fontSize: 14,
+                              fontSize: 15,
                               fontWeight: FontWeight.w900,
                               letterSpacing: 0.4,
+                              height: 1.15,
                             ),
                           ),
                           if (banner.description.trim().isNotEmpty &&
                               banner.title.trim().isNotEmpty) ...[
-                            const SizedBox(height: 2),
-                            Text(
-                              banner.description.trim(),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(
-                                color: Colors.white.withValues(alpha: 0.84),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w500,
+                            const SizedBox(height: 3),
+                            Flexible(
+                              child: Text(
+                                banner.description.trim(),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  color: Colors.white.withValues(alpha: 0.84),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.25,
+                                ),
                               ),
                             ),
                           ],
@@ -252,8 +259,8 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
                     const SizedBox(width: 10),
                     if (!banner.isImageOnly && hasImage)
                       SizedBox(
-                        width: 76,
-                        height: 76,
+                        width: (widget.compactHeight - 36).clamp(72.0, 108.0),
+                        height: (widget.compactHeight - 36).clamp(72.0, 108.0),
                         child: CachedNetworkImage(
                           imageUrl: BannerCardWidget.resolveImageUrl(
                             banner.imageUrl,
@@ -358,10 +365,10 @@ class _HomeBannerCarouselState extends State<HomeBannerCarousel> {
 
         if (widget.isCompact) {
           return Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
             child: CarouselSlider(
               options: CarouselOptions(
-                height: 102.0,
+                height: widget.compactHeight,
                 autoPlay: hasMultipleBanners,
                 autoPlayInterval: const Duration(seconds: 4),
                 enlargeCenterPage: false,

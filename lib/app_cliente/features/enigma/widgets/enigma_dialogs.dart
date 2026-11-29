@@ -13,7 +13,6 @@ import 'package:oenigma/app_cliente/features/wallet/screens/wallet_screen.dart';
 import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_credit_options_sheet.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/core/widgets/hunter_share_card.dart';
 
@@ -664,7 +663,6 @@ class EnigmaDialogs {
     int remainingSeconds = 900,
     bool enableToolTimer = true,
   }) {
-    SoundService.playOpen();
     showDialog(
       context: context,
       builder: (dialogCtx) => Dialog(
@@ -709,7 +707,6 @@ class EnigmaDialogs {
     List<DecoyTarget>? targets,
     bool enableToolTimer = true,
   }) {
-    SoundService.playOpen();
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -763,7 +760,6 @@ class EnigmaDialogs {
     VoidCallback? onTimeUp,
     Function(int)? onTick,
   }) {
-    SoundService.playOpen();
     showDialog(
       context: context,
       builder: (dialogContext) => Dialog(
@@ -805,7 +801,6 @@ class EnigmaDialogs {
     BuildContext context, {
     required ValueChanged<String> onCodeSubmitted,
   }) {
-    SoundService.playOpen();
     final textController = TextEditingController();
     showModalBottomSheet(
       context: context,

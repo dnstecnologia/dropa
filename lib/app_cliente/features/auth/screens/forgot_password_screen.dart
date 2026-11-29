@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -117,7 +116,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                       Navigator.canPop(context)
                           ? GestureDetector(
                               onTap: () {
-                                SoundService.playClick();
                                 Navigator.of(context).pop();
                               },
                               child: Container(
@@ -330,7 +328,6 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                     ? null
                     : () {
                         HapticFeedback.lightImpact();
-                        SoundService.playClick();
                         Navigator.of(context).pop();
                       },
                 child: Text(

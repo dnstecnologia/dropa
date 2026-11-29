@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/event/providers/event_repository_provider.dart';
@@ -75,7 +74,6 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
   void _onItemTapped(int index) {
     if (_selectedIndex != index) {
       HapticFeedback.lightImpact();
-      SoundService.playClick();
       setState(() {
         _selectedIndex = index;
       });

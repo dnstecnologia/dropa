@@ -4,7 +4,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Guia rápido de 1ª vez explicando o funcionamento dos 3 sinais no raio de 300m
@@ -40,7 +39,6 @@ class _TacticalToolsOnboardingBannerState
 
   Future<void> _dismiss() async {
     HapticFeedback.lightImpact();
-    SoundService.playClick();
     setState(() => _visible = false);
     try {
       final prefs = await SharedPreferences.getInstance();

@@ -4,7 +4,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/core/models/ranking_player_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class RankingList extends ConsumerWidget {
@@ -38,7 +37,6 @@ class RankingList extends ConsumerWidget {
           child: InkWell(
             key: isCurrentUser ? userItemKey : null,
             onTap: () {
-              SoundService.playClick();
               onPlayerTap?.call(player);
             },
             borderRadius: BorderRadius.circular(20),

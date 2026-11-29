@@ -10,7 +10,6 @@ import 'package:oenigma/app_cliente/features/wallet/providers/wallet_provider.da
 import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_credit_options_sheet.dart';
 import 'package:oenigma/app_cliente/features/wallet/widgets/wallet_withdraw_sheet.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class WalletScreen extends ConsumerStatefulWidget {
@@ -32,7 +31,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   }
 
   Future<void> _handleDeposit(ParseUser user) async {
-    SoundService.playOpen();
     final walletModel = UserWalletModel(
       objectId: user.objectId ?? '',
       name: user.get<String>('name') ?? 'Jogador',
@@ -58,7 +56,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _handleWithdraw(ParseUser user) async {
     final balance = user.get<num>('balance')?.toDouble() ?? 0.0;
     if (balance < 5.0) {
-      SoundService.playError();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: const Text(
@@ -73,7 +70,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       return;
     }
 
-    SoundService.playOpen();
     final withdrawnAmount = await showModalBottomSheet<double>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -176,7 +172,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           ? GestureDetector(
                               onTap: () {
                                 HapticFeedback.lightImpact();
-                                SoundService.playClick();
                                 Navigator.of(context).pop();
                               },
                               child: Container(

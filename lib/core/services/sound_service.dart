@@ -1,130 +1,60 @@
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/foundation.dart';
 
-/// Serviço centralizado para controle de áudio da aplicação.
-/// Os efeitos sonoros (SFX) pontuais foram removidos/desativados a pedido do usuário,
-/// mantendo exclusivamente a trilha ambiente contínua de mistério e suspense.
+/// Serviço centralizado para áudio da aplicação.
+/// Todos os efeitos sonoros gerais e trilha ambiente foram removidos,
+/// mantendo apenas o efeito sonoro de quando o jogador encontra uma relíquia.
 class SoundService {
   SoundService._();
 
-  // Player dedicado para a trilha ambiente de mistério
-  static final AudioPlayer _ambientPlayer = AudioPlayer();
-  static bool _ambientInitialized = false;
-  static bool isAmbientMuted = false;
-  static bool isAmbientPlaying = false;
-  static double ambientVolume = 0.35;
+  static final AudioPlayer _relicPlayer = AudioPlayer();
+  static bool _relicInitialized = false;
+  static bool isMuted = false;
 
-  // Controle de efeitos sonoros (SFX): desativados / silenciados
-  static bool sfxEnabled = false;
-  static bool isMuted = true;
-
-  /// Inicializa o player da trilha ambiente
-  static Future<void> _initAmbient() async {
-    if (_ambientInitialized) return;
+  static Future<void> _initRelicPlayer() async {
+    if (_relicInitialized) return;
     try {
-      await _ambientPlayer.setPlayerMode(PlayerMode.mediaPlayer);
-      await _ambientPlayer.setReleaseMode(ReleaseMode.loop);
-      await _ambientPlayer.setVolume(ambientVolume);
-      _ambientInitialized = true;
+      await _relicPlayer.setPlayerMode(PlayerMode.lowLatency);
+      await _relicPlayer.setReleaseMode(ReleaseMode.stop);
+      await _relicPlayer.setVolume(0.85);
+      _relicInitialized = true;
     } catch (e) {
-      debugPrint('[SoundService] Erro ao inicializar player ambiente: $e');
+      debugPrint('[SoundService] Erro ao inicializar player de relíquia: $e');
     }
   }
 
-  /// Inicia a reprodução da música ambiente de mistério em loop contínuo
-  static Future<void> startAmbient() async {
-    if (isAmbientMuted) return;
+  /// Toca o único efeito sonoro do app: quando o jogador encontra/valida uma relíquia.
+  static Future<void> playRelicFound() async {
+    if (isMuted) return;
     try {
-      await _initAmbient();
-      await _ambientPlayer.setVolume(ambientVolume);
-      await _ambientPlayer.setReleaseMode(ReleaseMode.loop);
-      await _ambientPlayer.play(AssetSource('sounds/ambient_mystery.wav'));
-      isAmbientPlaying = true;
-      debugPrint('[SoundService] Trilha sonora de mistério iniciada.');
+      await _initRelicPlayer();
+      await _relicPlayer.stop();
+      await _relicPlayer.play(AssetSource('sounds/reward.mp3'));
     } catch (e) {
-      debugPrint('[SoundService] Falha ao iniciar som ambiente: $e');
+      debugPrint('[SoundService] Falha ao tocar som de relíquia encontrada: $e');
     }
   }
 
-  /// Pausa a trilha ambiente (ex: quando o app entra em segundo plano)
-  static Future<void> pauseAmbient() async {
-    try {
-      await _ambientPlayer.pause();
-      isAmbientPlaying = false;
-    } catch (_) {}
-  }
-
-  /// Retoma a trilha ambiente (ex: quando o app volta ao primeiro plano)
-  static Future<void> resumeAmbient() async {
-    if (isAmbientMuted) return;
-    try {
-      await _ambientPlayer.resume();
-      isAmbientPlaying = true;
-    } catch (_) {
-      startAmbient();
-    }
-  }
-
-  /// Para a trilha ambiente
-  static Future<void> stopAmbient() async {
-    try {
-      await _ambientPlayer.stop();
-      isAmbientPlaying = false;
-    } catch (_) {}
-  }
-
-  /// Alterna o estado de mudo da música ambiente de mistério
-  static void toggleAmbientMute() {
-    isAmbientMuted = !isAmbientMuted;
-    if (isAmbientMuted) {
-      _ambientPlayer.pause();
-      isAmbientPlaying = false;
-    } else {
-      resumeAmbient();
-    }
-  }
-
-  /// Ajusta o volume do som ambiente (0.0 a 1.0)
-  static Future<void> setAmbientVolume(double volume) async {
-    ambientVolume = volume.clamp(0.0, 1.0);
-    try {
-      await _ambientPlayer.setVolume(ambientVolume);
-    } catch (_) {}
-  }
-
-  // =========================================================================
-  // EFEITOS SONOROS (SFX) REMOVIDOS / SILENCIADOS
-  // Mantidos como no-ops para compatibilidade com chamadas existentes no código
-  // =========================================================================
-
-  static Future<void> play(String assetRelativePath) async {
-    // Efeitos sonoros removidos conforme solicitação
-  }
-
-  static Future<void> playSuccess() async {}
-  static Future<void> playError() async {}
-  static Future<void> playVictory() async {}
-  static Future<void> playReward() async {}
-  static Future<void> playUnlock() async {}
-  static Future<void> playClick() async {}
-  static Future<void> playScan() async {}
-  static Future<void> playOpen() async {}
-  static Future<void> playCopy() async {}
-  static Future<void> playBadge() async {}
-  static Future<void> playLevelUp() async {}
-  static Future<void> playCheckpoint() async {}
-
+  /// Alterna o estado de mudo do efeito sonoro ao encontrar relíquia.
   static void toggleMute() {
-    toggleAmbientMute();
+    isMuted = !isMuted;
+    if (isMuted) {
+      stop();
+    }
   }
 
-  /// Libera recursos dos players
+  /// Interrompe a reprodução do efeito sonoro atual.
+  static Future<void> stop() async {
+    try {
+      await _relicPlayer.stop();
+    } catch (_) {}
+  }
+
+  /// Libera recursos do player de áudio.
   static Future<void> dispose() async {
     try {
-      await _ambientPlayer.dispose();
-      _ambientInitialized = false;
-      isAmbientPlaying = false;
+      await _relicPlayer.dispose();
+      _relicInitialized = false;
     } catch (_) {}
   }
 }
-

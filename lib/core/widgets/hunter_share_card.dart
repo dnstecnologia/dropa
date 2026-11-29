@@ -5,7 +5,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:screenshot/screenshot.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Passaporte do Caçador: Card celebrativo para compartilhamento em redes sociais
@@ -35,7 +34,6 @@ class HunterShareCard extends StatefulWidget {
     int xpGained = 50,
     String? referralCode,
   }) async {
-    SoundService.playReward();
     await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -99,7 +97,6 @@ class _HunterShareCardState extends State<HunterShareCard> {
         );
       }
 
-      SoundService.playSuccess();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

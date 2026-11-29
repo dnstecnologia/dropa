@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/core/models/user_wallet_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/login_screen.dart';
@@ -61,13 +60,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   Future<void> _reloadData() async {
     HapticFeedback.lightImpact();
-    SoundService.playClick();
     return await ref.refresh(homeEventsProvider.future);
   }
 
   void _handleAddBalanceTap(UserWalletModel walletData) {
     HapticFeedback.lightImpact();
-    SoundService.playClick();
     if (walletData.objectId == 'visitante') {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const LoginScreen()),
@@ -92,7 +89,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _clearDiscoveryFilters() {
     HapticFeedback.selectionClick();
-    SoundService.playClick();
     _searchController.clear();
     setState(() {
       _searchQuery = '';
@@ -103,7 +99,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   void _openDiscoveryFilterSheet() {
     HapticFeedback.selectionClick();
-    SoundService.playClick();
 
     showModalBottomSheet<void>(
       context: context,
@@ -268,7 +263,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         return GestureDetector(
                           onTap: () {
                             HapticFeedback.lightImpact();
-                            SoundService.playClick();
                             setState(() {
                               _selectedFilter = f.id;
                               _currentCarouselIndex = 0;
@@ -325,7 +319,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        SoundService.playClick();
                         Navigator.pop(sheetCtx);
                       },
                       child: Container(
@@ -476,6 +469,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               builder: (context, viewportConstraints) {
                 final bool useFallbackScroll =
                     viewportConstraints.maxHeight < 490;
+                final double reservedExtra =
+                    (continueMission != null ? 36.0 : 0.0) +
+                    (hasActiveFilters ? 24.0 : 0.0);
+                final double bannerHeight =
+                    ((viewportConstraints.maxHeight - reservedExtra) * 0.215)
+                        .clamp(124.0, 152.0);
 
                 final headerSection = FadeTransition(
                   opacity: _fadeAnimation,
@@ -491,7 +490,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
                 final bannerSection = FadeTransition(
                   opacity: _fadeAnimation,
-                  child: const HomeBannerCarousel(isCompact: true),
+                  child: HomeBannerCarousel(
+                    isCompact: true,
+                    compactHeight: bannerHeight,
+                  ),
                 );
 
                 final continueMissionStrip = continueMission != null
@@ -509,7 +511,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                 final sectionHeader = FadeTransition(
                   opacity: _fadeAnimation,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 2.0),
+                    padding: const EdgeInsets.fromLTRB(16.0, 3.0, 16.0, 2.0),
                     child: EventsSectionHeader(
                       hasActiveFilter: hasActiveFilters,
                       onToggleSearch: _openDiscoveryFilterSheet,
@@ -678,7 +680,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       child: GestureDetector(
         onTap: () async {
           HapticFeedback.lightImpact();
-          SoundService.playClick();
           await EventQuickNavigator.openFromHome(
             context,
             ref,
@@ -890,10 +891,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
     // Mais de 3 eventos -> Grade 2x2 exibindo os 4 primeiros completos antes da rolagem
     if (filteredEvents.length > 3) {
-      const double verticalGridPad = 10.0; // top: 2 + bottom: 8
-      const double rowSpacing = 10.0;
+      const double verticalGridPad = 8.0; // top: 2 + bottom: 6
+      const double rowSpacing = 8.0;
       final double rowHeight = ((maxAreaHeight - verticalGridPad - rowSpacing) / 2)
-          .clamp(120.0, 210.0);
+          .clamp(112.0, 210.0);
 
       return GridView.builder(
         key: ValueKey(
@@ -903,7 +904,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         physics: isFallbackScroll
             ? const NeverScrollableScrollPhysics()
             : const BouncingScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
         itemCount: filteredEvents.length,
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: 2,
@@ -929,7 +930,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final bool showDots = filteredEvents.length > 1;
     final double dotsReservedHeight = showDots ? 30.0 : 8.0;
     final double cardHeight = (maxAreaHeight - dotsReservedHeight).clamp(
-      198.0,
+      174.0,
       306.0,
     );
 

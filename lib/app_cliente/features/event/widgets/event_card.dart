@@ -8,7 +8,6 @@ import 'package:lottie/lottie.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:oenigma/core/models/event_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import '../services/event_quick_navigator.dart';
 
@@ -41,7 +40,6 @@ class _EventCardState extends ConsumerState<EventCard> {
       _isLaunching = true;
     });
     HapticFeedback.lightImpact();
-    SoundService.playClick();
     try {
       await EventQuickNavigator.openFromHome(
         context,
@@ -59,7 +57,6 @@ class _EventCardState extends ConsumerState<EventCard> {
 
   Future<void> _openCreatorInstagram(String handle) async {
     HapticFeedback.selectionClick();
-    SoundService.playClick();
     final cleanHandle = handle.replaceFirst('@', '').trim();
     if (cleanHandle.isEmpty) return;
 
@@ -743,22 +740,6 @@ class _EventCardState extends ConsumerState<EventCard> {
                             ),
                           ),
                         ),
-                        if (!isTight &&
-                            isObjeto &&
-                            event.prizeImageUrl != null &&
-                            event.prizeImageUrl!.isNotEmpty) ...[
-                          const SizedBox(width: 4),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(6),
-                            child: CachedNetworkImage(
-                              imageUrl: event.prizeImageUrl!,
-                              width: 24,
-                              height: 24,
-                              fit: BoxFit.contain,
-                              errorWidget: (_, _, _) => const SizedBox.shrink(),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                     SizedBox(height: isTight ? 3 : 4),

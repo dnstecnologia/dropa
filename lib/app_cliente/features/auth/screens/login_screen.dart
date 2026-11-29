@@ -6,7 +6,6 @@ import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/signup_screen.dart';
 import 'package:oenigma/app_cliente/features/auth/screens/forgot_password_screen.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:pinput/pinput.dart';
 
@@ -47,7 +46,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
       if (mounted) {
         if (error != null) {
-          SoundService.playError();
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(error, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -57,7 +55,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
           );
         } else {
-          SoundService.playSuccess();
           if (widget.returnToCallerOnSuccess) {
             Navigator.of(context).pop(true);
           } else {
@@ -113,7 +110,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       Navigator.canPop(context)
                           ? GestureDetector(
                               onTap: () {
-                                SoundService.playClick();
                                 Navigator.of(context).pop();
                               },
                               child: Container(
@@ -327,7 +323,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ? null
                     : () {
                         HapticFeedback.lightImpact();
-                        SoundService.playClick();
                         Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (context) => const ForgotPasswordScreen(),
@@ -413,7 +408,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                        ? null
                       : () async {
                           HapticFeedback.lightImpact();
-                          SoundService.playClick();
                           final created = await Navigator.of(context).push<bool>(
                             MaterialPageRoute(
                               builder: (_) => SignUpScreen(

@@ -6,7 +6,6 @@ import 'package:intl/intl.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/controllers/enigma_controller.dart';
 import 'package:oenigma/core/models/enigma_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Faixa tática compacta de seleção rápida entre múltiplos baús no modo Ache & Ganhe (Opção B)
@@ -82,7 +81,6 @@ class FindAndWinChestStrip extends StatelessWidget {
                 GestureDetector(
                   onTap: () {
                     HapticFeedback.selectionClick();
-                    SoundService.playClick();
                     onOpenEventDetails!();
                   },
                   child: Container(
@@ -276,7 +274,6 @@ Future<void> showFindAndWinTacticalSheet(
   VoidCallback? onOpenEventDetails,
 }) {
   HapticFeedback.lightImpact();
-  SoundService.playOpen();
 
   return showModalBottomSheet<void>(
     context: context,

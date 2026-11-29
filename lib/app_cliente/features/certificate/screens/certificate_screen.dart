@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
@@ -23,7 +22,6 @@ class _CertificateScreenState extends State<CertificateScreen> {
   @override
   void initState() {
     super.initState();
-    SoundService.playBadge();
   }
 
   @override
@@ -75,7 +73,6 @@ class _CertificateScreenState extends State<CertificateScreen> {
                       Navigator.canPop(context)
                           ? GestureDetector(
                               onTap: () {
-                                SoundService.playClick();
                                 Navigator.of(context).pop();
                               },
                               child: Container(

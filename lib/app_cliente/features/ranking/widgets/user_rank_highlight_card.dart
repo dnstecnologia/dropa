@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:oenigma/core/models/ranking_player_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 class UserRankHighlightCard extends StatelessWidget {
@@ -325,7 +324,6 @@ class UserRankHighlightCard extends StatelessWidget {
                   if (onScrollToUser != null)
                     InkWell(
                       onTap: () {
-                        SoundService.playClick();
                         onScrollToUser!();
                       },
                       borderRadius: BorderRadius.circular(8),
@@ -355,7 +353,6 @@ class UserRankHighlightCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     InkWell(
                       onTap: () {
-                        SoundService.playClick();
                         onViewDetails!();
                       },
                       borderRadius: BorderRadius.circular(8),

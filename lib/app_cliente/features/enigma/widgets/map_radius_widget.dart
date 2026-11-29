@@ -8,7 +8,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/services/decoy_location_service.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 
 /// Mapa de Perímetro da Expedição: Visão cartográfica tática e raio de 300m.
@@ -373,7 +372,6 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                     GestureDetector(
                       onTap: () {
                         HapticFeedback.lightImpact();
-                        SoundService.playClick();
                         widget.onExpand!();
                       },
                       child: Container(
@@ -428,7 +426,6 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                         child: GestureDetector(
                           onTap: () {
                             HapticFeedback.selectionClick();
-                            SoundService.playClick();
                             setState(() {
                               _selectedTargetIndex = idx;
                               _rebuildMapOverlays();

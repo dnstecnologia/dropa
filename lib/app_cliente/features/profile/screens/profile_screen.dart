@@ -58,7 +58,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
     if (pickedFile != null) {
       setState(() => _isUploadingPhoto = true);
-      SoundService.playClick();
       try {
         final bytes = await pickedFile.readAsBytes();
         ParseFileBase parseFile;
@@ -74,7 +73,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         if (response.success && parseFile.url != null) {
           user.set('photoURL', parseFile.url);
           await user.save();
-          SoundService.playSuccess();
           if (mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
@@ -95,7 +93,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           throw Exception(response.error?.message ?? 'Falha ao salvar imagem no servidor');
         }
       } catch (e) {
-        SoundService.playError();
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
@@ -115,7 +112,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _showEditProfileModal(ParseUser user) {
-    SoundService.playOpen();
     final nameController = TextEditingController(text: user.get<String>('name') ?? '');
     final phoneController = TextEditingController(text: user.get<String>('phone') ?? '');
     bool isSaving = false;
@@ -259,7 +255,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           : () async {
                               setModalState(() => isSaving = true);
                               HapticFeedback.lightImpact();
-                              SoundService.playClick();
 
                               user.set('name', nameController.text.trim());
                               user.set('phone', phoneController.text.trim());
@@ -268,7 +263,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               setModalState(() => isSaving = false);
 
                               if (response.success) {
-                                SoundService.playSuccess();
                                 if (context.mounted) {
                                   Navigator.of(context).pop();
                                   ScaffoldMessenger.of(context).showSnackBar(
@@ -288,7 +282,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                                   setState(() {});
                                 }
                               } else {
-                                SoundService.playError();
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
@@ -372,7 +365,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   void _confirmSignOut(BuildContext context, WidgetRef ref) {
     HapticFeedback.lightImpact();
-    SoundService.playClick();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -437,7 +429,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onPressed: () async {
               Navigator.of(ctx).pop();
               HapticFeedback.lightImpact();
-              SoundService.playClick();
               await ref.read(authRepositoryProvider).signOut();
             },
             child: Text(
@@ -501,7 +492,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           ? GestureDetector(
                               onTap: () {
                                 HapticFeedback.lightImpact();
-                                SoundService.playClick();
                                 Navigator.of(context).pop();
                               },
                               child: Container(
@@ -1420,7 +1410,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   onPressed: () {
                     HapticFeedback.lightImpact();
                     Clipboard.setData(ClipboardData(text: inviteCode));
-                    SoundService.playClick();
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Código copiado para a área de transferência!'),
@@ -1457,7 +1446,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 child: ElevatedButton.icon(
                   onPressed: () {
                     HapticFeedback.lightImpact();
-                    SoundService.playClick();
                     final text = '🏆 Venha caçar tesouros reais comigo no app O Enigma! Use meu código $inviteCode e ganhe R\$ 2,00 de saldo inicial: https://dnstecnologia.github.io/oenigma';
                     SharePlus.instance.share(ShareParams(text: text));
                   },
@@ -1504,7 +1492,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   }
 
   void _openEnterReferralSheet(ParseUser user) {
-    SoundService.playOpen();
     final messenger = ScaffoldMessenger.of(context);
     final controller = TextEditingController();
     bool isSubmitting = false;
@@ -1600,7 +1587,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                               if (res.success && res.result != null) {
                                 final data = Map<String, dynamic>.from(res.result as Map);
                                 if (data['success'] == true) {
-                                  SoundService.playReward();
                                   await user.fetch();
                                   if (mounted) setState(() {});
                                   if (ctx.mounted) Navigator.of(ctx).pop();
@@ -1854,7 +1840,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             onTap: () {
               HapticFeedback.lightImpact();
               Clipboard.setData(ClipboardData(text: value));
-              SoundService.playClick();
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: const Text('Copiado para a área de transferência!'),
@@ -1909,7 +1894,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                   child: Center(
                     child: FaIcon(
-                      SoundService.isAmbientMuted ? FontAwesomeIcons.volumeXmark : FontAwesomeIcons.music,
+                      SoundService.isMuted ? FontAwesomeIcons.volumeXmark : FontAwesomeIcons.volumeHigh,
                       color: AppColors.verdeVale,
                       size: 15,
                     ),
@@ -1921,7 +1906,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'SOM AMBIENTE',
+                        'SOM DA RELÍQUIA',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.cinzel(
@@ -1933,9 +1918,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        SoundService.isAmbientMuted
-                            ? 'Trilha de mistério silenciada'
-                            : 'Música de suspense ativada',
+                        SoundService.isMuted
+                            ? 'Efeito sonoro silenciado'
+                            : 'Toca ao encontrar uma relíquia',
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
@@ -1951,13 +1936,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           ),
           const SizedBox(width: 8),
           Switch(
-            value: !SoundService.isAmbientMuted,
+            value: !SoundService.isMuted,
             activeTrackColor: AppColors.verdeVale.withValues(alpha: 0.6),
             activeThumbColor: AppColors.verdeVale,
             onChanged: (enabled) {
               HapticFeedback.lightImpact();
               setState(() {
-                SoundService.toggleAmbientMute();
+                SoundService.toggleMute();
               });
             },
           ),

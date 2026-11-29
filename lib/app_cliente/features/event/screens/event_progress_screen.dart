@@ -8,7 +8,6 @@ import 'package:oenigma/app_cliente/features/event/providers/event_repository_pr
 import 'package:oenigma/app_cliente/features/auth/providers/auth_provider.dart';
 import 'package:oenigma/core/models/event_model.dart';
 import 'package:oenigma/core/models/phase_model.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
 import 'package:oenigma/app_cliente/features/event/widgets/phase_card.dart';
 import '../widgets/progress_header.dart';
@@ -113,7 +112,6 @@ class _EventProgressScreenState extends ConsumerState<EventProgressScreen> {
                           GestureDetector(
                             onTap: () {
                               HapticFeedback.lightImpact();
-                              SoundService.playClick();
                               Navigator.of(context).pop();
                             },
                             child: Container(

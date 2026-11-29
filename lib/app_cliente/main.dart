@@ -1,6 +1,5 @@
 import 'package:oenigma/core/config/env_config.dart';
 import 'package:oenigma/core/services/push_notification_service.dart';
-import 'package:oenigma/core/services/sound_service.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter/material.dart';
 
@@ -36,33 +35,7 @@ class EnigmaCityApp extends StatefulWidget {
   State<EnigmaCityApp> createState() => _EnigmaCityAppState();
 }
 
-class _EnigmaCityAppState extends State<EnigmaCityApp> with WidgetsBindingObserver {
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    // Inicia a música ambiente de mistério contínua
-    SoundService.startAmbient();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) {
-      SoundService.resumeAmbient();
-    } else if (state == AppLifecycleState.paused ||
-        state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.detached) {
-      SoundService.pauseAmbient();
-    }
-  }
-
-  @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    SoundService.stopAmbient();
-    super.dispose();
-  }
-
+class _EnigmaCityAppState extends State<EnigmaCityApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(

@@ -207,7 +207,6 @@ class EnigmaController extends ChangeNotifier {
   Future<void> switchEnigma(EnigmaModel target, BuildContext context) async {
     if (target.id == _currentEnigma.id) return;
     if (target.status == 'closed') {
-      SoundService.playError();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -220,7 +219,6 @@ class EnigmaController extends ChangeNotifier {
     }
 
     HapticFeedback.selectionClick();
-    SoundService.playClick();
     _currentEnigma = target;
     _hintsList = [];
     _hintsPurchased = [];
@@ -808,7 +806,6 @@ class EnigmaController extends ChangeNotifier {
   /// Força recalibração do satélite GPS e atualização imediata da distância.
   Future<void> recalibrateGps(BuildContext context) async {
     HapticFeedback.selectionClick();
-    SoundService.playClick();
     _gpsStatusMessage = 'Recalibrando sinal de satélite...';
     notifyListeners();
     _locationSubscription?.cancel();
@@ -1061,7 +1058,6 @@ class EnigmaController extends ChangeNotifier {
         if (action == 'consumeTool') {
           return;
         } else if (action == 'purchaseHint') {
-          SoundService.playUnlock();
           if (context.mounted) {
             await Future.wait([
               fetchInitialStatus(context),
@@ -1074,9 +1070,18 @@ class EnigmaController extends ChangeNotifier {
               : null;
           if (nextStep == null) return;
 
+          const relicFoundSteps = {
+            'find_and_win_complete',
+            'event_complete',
+            'next_enigma',
+            'phase_complete',
+          };
+          if (relicFoundSteps.contains(nextStep['type'])) {
+            SoundService.playRelicFound();
+          }
+
           switch (nextStep['type']) {
             case 'find_and_win_complete':
-              SoundService.playReward();
               _markCurrentChestClosed();
               final double prizeWon = (nextStep['prizeWon'] is num)
                   ? (nextStep['prizeWon'] as num).toDouble()
@@ -1106,9 +1111,7 @@ class EnigmaController extends ChangeNotifier {
                   : (double.tryParse(nextStep['prizeWon']?.toString() ?? '0') ?? 0.0);
               final bool isWinner = nextStep['isWinner'] == true;
               if (isWinner) {
-                SoundService.playVictory();
               } else {
-                SoundService.playSuccess();
               }
               final String winnerName = (nextStep['winnerName'] ??
                       event.winnerName ??
@@ -1140,7 +1143,6 @@ class EnigmaController extends ChangeNotifier {
               break;
 
             case 'next_enigma':
-              SoundService.playSuccess();
               if (nextStep['enigmaData'] != null &&
                   nextStep['enigmaData'] is Map &&
                   (nextStep['enigmaData'] as Map).isNotEmpty) {
@@ -1183,7 +1185,6 @@ class EnigmaController extends ChangeNotifier {
               break;
 
             case 'phase_complete':
-              SoundService.playVictory();
               if (context.mounted) {
                 showCompletionDialog(
                   context,
@@ -1199,7 +1200,6 @@ class EnigmaController extends ChangeNotifier {
           }
         }
       } else {
-        SoundService.playError();
         final message = data['message'] ?? 'Ação falhou.';
         if (action == 'validateCode') onShake();
 
@@ -1246,7 +1246,6 @@ class EnigmaController extends ChangeNotifier {
         }
       }
     } on ParseError catch (e) {
-      if (action == 'validateCode') SoundService.playError();
       if (e.message.contains('saldo') == true ||
           e.message.contains('Saldo insuficiente') == true) {
         if (context.mounted) {
@@ -1263,7 +1262,6 @@ class EnigmaController extends ChangeNotifier {
         );
       }
     } catch (e) {
-      if (action == 'validateCode') SoundService.playError();
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(e.toString()), backgroundColor: AppColors.danger),
