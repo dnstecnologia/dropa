@@ -33,6 +33,161 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <div id="dropa-update-banner" style="display:none;position:fixed;left:16px;right:16px;bottom:20px;z-index:999999;max-width:440px;margin:0 auto;background:#0F1A1D;border:1px solid rgba(0,164,180,0.65);border-radius:16px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,0.65);font-family:system-ui,-apple-system,sans-serif;color:#FFFFFF;align-items:center;justify-content:space-between;gap:12px;">
+    <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+      <span id="dropa-update-title" style="font-size:13px;font-weight:700;color:#F3A522;">Nova versão disponível</span>
+      <span id="dropa-update-subtitle" style="font-size:11.5px;color:rgba(255,255,255,0.78);">Atualize o Dropa para carregar as novidades.</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+      <button id="dropa-update-btn" type="button" style="background:#00A4B4;color:#FFFFFF;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:700;cursor:pointer;">Atualizar</button>
+      <button id="dropa-dismiss-btn" type="button" aria-label="Fechar" style="background:transparent;color:rgba(255,255,255,0.65);border:none;font-size:16px;line-height:1;padding:4px;cursor:pointer;">&times;</button>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var CURRENT_BUILD = '20261130195403';
+      window.20261130195403 = CURRENT_BUILD;
+      var hasStampedBuild = CURRENT_BUILD && CURRENT_BUILD.indexOf('__DROPA_') !== 0;
+      var baseEl = document.querySelector('base');
+      var scopeUrl = baseEl ? baseEl.href : window.location.href;
+      var scopePath = new URL('.', scopeUrl).pathname;
+      var swRegistration = null;
+      var reloading = false;
+      var bannerDismissed = false;
+      var bootTime = Date.now();
+
+      function showUpdateBanner(autoMode) {
+        if (bannerDismissed && !autoMode) return;
+        var banner = document.getElementById('dropa-update-banner');
+        var title = document.getElementById('dropa-update-title');
+        var subtitle = document.getElementById('dropa-update-subtitle');
+        var btn = document.getElementById('dropa-update-btn');
+        if (!banner) return;
+        if (autoMode) {
+          title.textContent = 'Atualizando o Dropa...';
+          subtitle.textContent = 'Aplicando nova versão automaticamente.';
+          btn.style.display = 'none';
+        } else {
+          title.textContent = 'Nova versão disponível';
+          subtitle.textContent = 'Atualize o Dropa para carregar as novidades.';
+          btn.style.display = 'inline-block';
+        }
+        banner.style.display = 'flex';
+      }
+
+      function performReloadUpdate() {
+        if (reloading) return;
+        reloading = true;
+        try {
+          if (swRegistration && swRegistration.active) {
+            swRegistration.active.postMessage({ type: 'CLEAR_SCOPE_CACHE' });
+          }
+          if (swRegistration && swRegistration.waiting) {
+            swRegistration.waiting.postMessage({ type: 'SKIP_WAITING' });
+          }
+        } catch (_) {}
+        setTimeout(function () {
+          window.location.reload();
+        }, 350);
+      }
+
+      document.getElementById('dropa-update-btn').addEventListener('click', performReloadUpdate);
+      document.getElementById('dropa-dismiss-btn').addEventListener('click', function () {
+        bannerDismissed = true;
+        document.getElementById('dropa-update-banner').style.display = 'none';
+      });
+
+      function onRemoteVersionDetected(remoteBuild) {
+        if (!remoteBuild) return;
+        var loopKey = 'dropa_auto_reload_' + scopePath;
+        var isColdBoot = (Date.now() - bootTime) < 6000;
+        var alreadyAttempted = false;
+        try {
+          alreadyAttempted = sessionStorage.getItem(loopKey) === remoteBuild;
+        } catch (_) {}
+        if (isColdBoot && !alreadyAttempted) {
+          try { sessionStorage.setItem(loopKey, remoteBuild); } catch (_) {}
+          showUpdateBanner(true);
+          setTimeout(performReloadUpdate, 900);
+        } else {
+          showUpdateBanner(false);
+        }
+      }
+
+      async function checkRemoteVersion() {
+        try {
+          var res = await fetch(new URL('version.json?t=' + Date.now(), scopeUrl).toString(), {
+            cache: 'no-store'
+          });
+          if (!res.ok) return;
+          var info = await res.json();
+          var remoteBuild = info && info.build_number ? String(info.build_number) : '';
+          if (hasStampedBuild && remoteBuild && remoteBuild !== CURRENT_BUILD && remoteBuild !== '1') {
+            onRemoteVersionDetected(remoteBuild);
+          }
+        } catch (_) {}
+      }
+
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', async function () {
+          try {
+            var regs = await navigator.serviceWorker.getRegistrations();
+            for (var i = 0; i < regs.length; i++) {
+              var sUrl = regs[i].active && regs[i].active.scriptURL ? regs[i].active.scriptURL : '';
+              if (sUrl.indexOf('flutter_service_worker.js') !== -1) {
+                await regs[i].unregister();
+              }
+            }
+            var swUrl = new URL('sw.js', scopeUrl).toString();
+            swRegistration = await navigator.serviceWorker.register(swUrl, {
+              scope: scopePath,
+              updateViaCache: 'none'
+            });
+            swRegistration.addEventListener('updatefound', function () {
+              var nextWorker = swRegistration.installing;
+              if (!nextWorker) return;
+              nextWorker.addEventListener('statechange', function () {
+                if (nextWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  showUpdateBanner(false);
+                }
+              });
+            });
+            swRegistration.update().catch(function () {});
+          } catch (_) {}
+          checkRemoteVersion();
+        });
+
+        navigator.serviceWorker.addEventListener('message', function (event) {
+          if (event.data && event.data.type === 'DROPA_SW_UPDATED') {
+            if (hasStampedBuild && event.data.buildId && event.data.buildId !== CURRENT_BUILD) {
+              onRemoteVersionDetected(event.data.buildId);
+            }
+          }
+        });
+
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (!hasStampedBuild) return;
+          checkRemoteVersion();
+        });
+      } else {
+        window.addEventListener('load', checkRemoteVersion);
+      }
+
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') {
+          if (swRegistration) swRegistration.update().catch(function () {});
+          checkRemoteVersion();
+        }
+      });
+
+      setInterval(function () {
+        if (document.visibilityState === 'visible') {
+          if (swRegistration) swRegistration.update().catch(function () {});
+          checkRemoteVersion();
+        }
+      }, 60000);
+    })();
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
