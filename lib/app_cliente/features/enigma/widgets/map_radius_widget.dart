@@ -2,13 +2,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_map/flutter_map.dart' as fm;
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:latlong2/latlong.dart' as latlong2;
 
 import 'package:oenigma/app_cliente/features/enigma/services/decoy_location_service.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/widgets/dropa_web_map.dart';
 
 /// Mapa de Perímetro da Expedição: Visão cartográfica tática e raio de 300m.
 /// Foco visual no instrumento, sem poluição de texto e com timer no canto inferior direito.
@@ -44,6 +47,8 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
     with SingleTickerProviderStateMixin {
   late LatLng _obfuscatedCenter;
   GoogleMapController? _mapController;
+  final fm.MapController _webMapController = fm.MapController();
+  bool _webMapReady = false;
   MapType _currentMapType = MapType.normal;
   Position? _currentPosition;
   StreamSubscription<Position>? _positionSubscription;
@@ -154,11 +159,13 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
     _countdownTimer?.cancel();
     _remainingSecondsNotifier.dispose();
     _mapController?.dispose();
+    _webMapController.dispose();
     super.dispose();
   }
 
   void _fitPerimeterView() {
-    if (_mapController == null) return;
+    if (!kIsWeb && _mapController == null) return;
+    if (kIsWeb && !_webMapReady) return;
     final targets = _effectiveTargets;
     if (targets.isEmpty) return;
 
@@ -182,6 +189,19 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
       if (uLng > maxLng) maxLng = uLng;
     }
 
+    if (kIsWeb) {
+      _webMapController.fitCamera(
+        fm.CameraFit.bounds(
+          bounds: fm.LatLngBounds(
+            latlong2.LatLng(minLat - 0.0005, minLng - 0.0005),
+            latlong2.LatLng(maxLat + 0.0005, maxLng + 0.0005),
+          ),
+          padding: const EdgeInsets.all(48),
+        ),
+      );
+      return;
+    }
+
     _mapController!.animateCamera(
       CameraUpdate.newLatLngBounds(
         LatLngBounds(
@@ -199,6 +219,15 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
   }
 
   void _recenterTarget(LatLng target) {
+    if (kIsWeb) {
+      if (_webMapReady) {
+        _webMapController.move(
+          latlong2.LatLng(target.latitude, target.longitude),
+          16.5,
+        );
+      }
+      return;
+    }
     if (_mapController != null) {
       _mapController!.animateCamera(
         CameraUpdate.newCameraPosition(
@@ -209,7 +238,20 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
   }
 
   void _recenterUser() {
-    if (_mapController != null && _currentPosition != null) {
+    if (_currentPosition == null) return;
+    if (kIsWeb) {
+      if (_webMapReady) {
+        _webMapController.move(
+          latlong2.LatLng(
+            _currentPosition!.latitude,
+            _currentPosition!.longitude,
+          ),
+          16.5,
+        );
+      }
+      return;
+    }
+    if (_mapController != null) {
       _mapController!.animateCamera(
         CameraUpdate.newCameraPosition(
           CameraPosition(
@@ -223,10 +265,25 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
 
   void _toggleMapType() {
     setState(() {
-      _currentMapType = _currentMapType == MapType.normal
-          ? MapType.satellite
-          : MapType.normal;
+      if (_currentMapType == MapType.normal) {
+        _currentMapType = MapType.satellite;
+      } else if (kIsWeb && _currentMapType == MapType.satellite) {
+        _currentMapType = MapType.terrain;
+      } else {
+        _currentMapType = MapType.normal;
+      }
     });
+  }
+
+  DropaMapStyle get _webMapStyle {
+    switch (_currentMapType) {
+      case MapType.satellite:
+        return DropaMapStyle.hybrid;
+      case MapType.terrain:
+        return DropaMapStyle.street;
+      default:
+        return DropaMapStyle.dark;
+    }
   }
 
   String _formatTime(int seconds) {
@@ -285,6 +342,54 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
       ),
     );
     return circles;
+  }
+
+  List<DropaMapMarker> _buildWebMarkers() {
+    final targets = _effectiveTargets;
+    return List.generate(targets.length, (i) {
+      final t = targets[i];
+      final isSel = i == _selectedTargetIndex;
+      final isChecked = _checkedTargetIndexes.contains(i);
+      final pinColor = isChecked
+          ? AppColors.verdeVale
+          : (isSel ? AppColors.amareloVale : const Color(0xFF00D4E8));
+      return DropaMapMarker(
+        id: 'web_target_${t.index}',
+        point: latlong2.LatLng(t.latitude, t.longitude),
+        width: 72,
+        height: 60,
+        child: GestureDetector(
+          onTap: () {
+            HapticFeedback.selectionClick();
+            setState(() {
+              _selectedTargetIndex = i;
+              _rebuildMapOverlays();
+            });
+          },
+          child: DropaTargetPin(
+            color: pinColor,
+            badgeText: isChecked ? '✓ #${t.index}' : '#${t.index}',
+            selected: isSel,
+            dimmed: isChecked,
+          ),
+        ),
+      );
+    });
+  }
+
+  List<DropaMapCircle> _buildWebCircles() {
+    return [
+      DropaMapCircle(
+        point: latlong2.LatLng(
+          _obfuscatedCenter.latitude,
+          _obfuscatedCenter.longitude,
+        ),
+        radiusMeters: 300.0,
+        fillColor: const Color(0xFF007D8A).withValues(alpha: 0.14),
+        strokeColor: const Color(0xFF00A4B4).withValues(alpha: 0.7),
+        strokeWidth: 2,
+      ),
+    ];
   }
 
   @override
@@ -569,22 +674,43 @@ class _MapRadiusWidgetState extends State<MapRadiusWidget>
                         ),
                       ),
 
-                      // Google Maps
-                      GoogleMap(
-                        initialCameraPosition: CameraPosition(
-                          target: _obfuscatedCenter,
-                          zoom: 16.0,
+                      // Mapa (FlutterMap na Web / GoogleMap nativo no Mobile)
+                      if (kIsWeb)
+                        DropaWebMap(
+                          mapController: _webMapController,
+                          initialCenter: latlong2.LatLng(
+                            _obfuscatedCenter.latitude,
+                            _obfuscatedCenter.longitude,
+                          ),
+                          initialZoom: 16.0,
+                          style: _webMapStyle,
+                          markers: _buildWebMarkers(),
+                          circles: _buildWebCircles(),
+                          userLocation: _currentPosition != null
+                              ? latlong2.LatLng(
+                                  _currentPosition!.latitude,
+                                  _currentPosition!.longitude,
+                                )
+                              : null,
+                          onMapReady: () => _webMapReady = true,
+                        )
+                      else
+                        GoogleMap(
+                          initialCameraPosition: CameraPosition(
+                            target: _obfuscatedCenter,
+                            zoom: 16.0,
+                          ),
+                          mapType: _currentMapType,
+                          myLocationEnabled: true,
+                          myLocationButtonEnabled: false,
+                          zoomControlsEnabled: false,
+                          compassEnabled: true,
+                          markers: _cachedMarkers,
+                          circles: _cachedCircles,
+                          style: _darkMapStyle,
+                          onMapCreated: (controller) =>
+                              _mapController = controller,
                         ),
-                        mapType: _currentMapType,
-                        myLocationEnabled: true,
-                        myLocationButtonEnabled: false,
-                        zoomControlsEnabled: false,
-                        compassEnabled: true,
-                        markers: _cachedMarkers,
-                        circles: _cachedCircles,
-                        style: _darkMapStyle,
-                        onMapCreated: (controller) => _mapController = controller,
-                      ),
 
                       // Controles Flutuantes do Mapa
                       Positioned(

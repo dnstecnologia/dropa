@@ -28,6 +28,27 @@ function Set-WebAppBrand {
     $manifest = [regex]::Replace($manifest, '"short_name":\s*"[^"]*"', "`"short_name`": `"$AppTitle`"")
     [System.IO.File]::WriteAllText($manifestPath, $manifest, (New-Object System.Text.UTF8Encoding $false))
   }
+  $buildVersion = (Get-Date).ToUniversalTime().ToString('yyyyMMddHHmmss')
+  foreach ($fileName in @('index.html', '404.html', 'sw.js')) {
+    $filePath = Join-Path $Folder $fileName
+    if (Test-Path $filePath) {
+      $content = Get-Content $filePath -Raw -Encoding UTF8
+      $content = $content.Replace('__DROPA_BUILD_ID__', $buildVersion)
+      [System.IO.File]::WriteAllText($filePath, $content, (New-Object System.Text.UTF8Encoding $false))
+    }
+  }
+  $versionPath = Join-Path $Folder 'version.json'
+  if (Test-Path $versionPath) {
+    $ver = Get-Content $versionPath -Raw -Encoding UTF8
+    $ver = [regex]::Replace($ver, '"build_number":\s*"[^"]*"', "`"build_number`":`"$buildVersion`"")
+    [System.IO.File]::WriteAllText($versionPath, $ver, (New-Object System.Text.UTF8Encoding $false))
+  }
+  $bootstrapPath = Join-Path $Folder 'flutter_bootstrap.js'
+  if (Test-Path $bootstrapPath) {
+    $bs = Get-Content $bootstrapPath -Raw -Encoding UTF8
+    $bs = [regex]::Replace($bs, '_flutter\.loader\.load\(\{\s*serviceWorkerSettings:\s*\{[\s\S]*?\}\s*\}\);', '_flutter.loader.load({});')
+    [System.IO.File]::WriteAllText($bootstrapPath, $bs, (New-Object System.Text.UTF8Encoding $false))
+  }
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan

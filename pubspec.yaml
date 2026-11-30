@@ -47,6 +47,8 @@ dependencies:
   flutter_image_compress: ^2.5.1
   pinput: ^6.0.2
   flutter_animate: ^4.5.2
+  flutter_map: ^8.3.2
+  latlong2: ^0.10.1
 
 # === CORREÇÃO DE CONFLITO DE DEPENDÊNCIAS ===
 dependency_overrides:

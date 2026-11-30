@@ -1,12 +1,15 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:latlong2/latlong.dart' as latlong2;
 import 'package:parse_server_sdk_flutter/parse_server_sdk_flutter.dart';
 
 import 'package:oenigma/app_cliente/features/enigma/widgets/relic_corner_painter.dart';
 import 'package:oenigma/core/utils/app_colors.dart';
+import 'package:oenigma/core/widgets/dropa_web_map.dart';
 
 /// Diálogo para visualização de uma pista / segredo ancestral revelado.
 /// Estilo Indiana Jones / Tomb Raider com cores Vale.
@@ -167,20 +170,39 @@ class EnigmaHintDialog extends StatelessWidget {
         height: 240,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(16),
-          child: GoogleMap(
-            initialCameraPosition: CameraPosition(
-              target: LatLng(lat, lng),
-              zoom: 15,
-            ),
-            markers: {
-              Marker(
-                markerId: const MarkerId('hintLocation'),
-                position: LatLng(lat, lng),
-              ),
-            },
-            scrollGesturesEnabled: false,
-            zoomGesturesEnabled: false,
-          ),
+          child: kIsWeb
+              ? DropaWebMap(
+                  initialCenter: latlong2.LatLng(lat, lng),
+                  initialZoom: 15.5,
+                  style: DropaMapStyle.hybrid,
+                  interactive: false,
+                  markers: [
+                    DropaMapMarker(
+                      id: 'hintLocation',
+                      point: latlong2.LatLng(lat, lng),
+                      width: 48,
+                      height: 48,
+                      child: const DropaTargetPin(
+                        color: AppColors.amareloVale,
+                        selected: true,
+                      ),
+                    ),
+                  ],
+                )
+              : GoogleMap(
+                  initialCameraPosition: CameraPosition(
+                    target: LatLng(lat, lng),
+                    zoom: 15,
+                  ),
+                  markers: {
+                    Marker(
+                      markerId: const MarkerId('hintLocation'),
+                      position: LatLng(lat, lng),
+                    ),
+                  },
+                  scrollGesturesEnabled: false,
+                  zoomGesturesEnabled: false,
+                ),
         ),
       );
     } else {
