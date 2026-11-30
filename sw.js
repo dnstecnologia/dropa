@@ -1,5 +1,5 @@
 // Dropa PWA Service Worker — Versioned per portal scope
-const BUILD_ID = '20261130195403';
+const BUILD_ID = '20261130201056';
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const CACHE_PREFIX = 'dropa-cache-' + SCOPE_PATH;
 const CACHE_NAME = CACHE_PREFIX + '-' + BUILD_ID;

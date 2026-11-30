@@ -45,8 +45,8 @@
   </div>
   <script>
     (function () {
-      var CURRENT_BUILD = '20261130195403';
-      window.20261130195403 = CURRENT_BUILD;
+      var CURRENT_BUILD = '20261130201056';
+      window.dropaBuildId = CURRENT_BUILD;
       var hasStampedBuild = CURRENT_BUILD && CURRENT_BUILD.indexOf('__DROPA_') !== 0;
       var baseEl = document.querySelector('base');
       var scopeUrl = baseEl ? baseEl.href : window.location.href;
@@ -131,10 +131,11 @@
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', async function () {
           try {
+            var canonicalScope = new URL('.', scopeUrl).toString();
             var regs = await navigator.serviceWorker.getRegistrations();
             for (var i = 0; i < regs.length; i++) {
               var sUrl = regs[i].active && regs[i].active.scriptURL ? regs[i].active.scriptURL : '';
-              if (sUrl.indexOf('flutter_service_worker.js') !== -1) {
+              if (sUrl.indexOf('flutter_service_worker.js') !== -1 && regs[i].scope === canonicalScope) {
                 await regs[i].unregister();
               }
             }
