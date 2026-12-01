@@ -69,6 +69,7 @@ functions/serviceAccountKey.json
 functions/certs/
 
 .firebase/
+.cloudflare/
 scratch/
 
 # ==============================================================================

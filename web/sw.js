@@ -85,14 +85,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(SCOPE_PATH)) return;
+
+  const relPath = url.pathname.slice(SCOPE_PATH.length);
   if (
-    SCOPE_PATH === '/oenigma/' &&
-    /^\/oenigma\/(cliente|studio|admin)(\/|$)/.test(url.pathname)
+    (SCOPE_PATH === '/' || SCOPE_PATH === '/oenigma/') &&
+    /^(cliente|studio|admin)(\/|$)/.test(relPath)
   ) {
     return;
   }
-
-  const relPath = url.pathname.slice(SCOPE_PATH.length);
 
   // Never cache sw.js or version.json so updates are detected immediately
   if (

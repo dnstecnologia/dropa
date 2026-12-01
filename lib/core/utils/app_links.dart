@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 /// Resolves canonical public links for the Player web app regardless of whether
 /// the caller is running in Studio Web, Admin Web, Player Web, or native mobile.
 class AppLinks {
-  static const String productionPlayerBaseUrl =
-      'https://dnstecnologia.github.io/oenigma/';
+  static const String productionPlayerBaseUrl = String.fromEnvironment(
+    'APP_PUBLIC_BASE_URL',
+    defaultValue: 'https://dropa.darlan-mab.workers.dev/',
+  );
 
   static Uri resolvePlayerBaseUri({Uri? currentBase, bool isWeb = kIsWeb}) {
     final base = currentBase ?? (isWeb ? Uri.base : null);

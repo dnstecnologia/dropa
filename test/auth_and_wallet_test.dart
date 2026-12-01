@@ -97,18 +97,24 @@ void main() {
   });
 
   test('AppLinks, DeepLink extraction and IdentityValidators handle promo links, referrals and Instagram', () {
-    final studioUri = Uri.parse('https://dnstecnologia.github.io/oenigma/studio/');
+    final studioUri = Uri.parse('https://dropa.darlan-mab.workers.dev/studio/');
     expect(
       AppLinks.playerEventInviteUrl('ev123', currentBase: studioUri, isWeb: true),
-      'https://dnstecnologia.github.io/oenigma/?eventId=ev123',
+      'https://dropa.darlan-mab.workers.dev/?eventId=ev123',
     );
     expect(
       AppLinks.playerEventInviteUrl('ev123', isWeb: false),
-      'https://dnstecnologia.github.io/oenigma/?eventId=ev123',
+      'https://dropa.darlan-mab.workers.dev/?eventId=ev123',
     );
     expect(
       AppLinks.playerReferralUrl('ENIGMA-ABC123', currentBase: studioUri, isWeb: true),
-      'https://dnstecnologia.github.io/oenigma/?ref=ENIGMA-ABC123',
+      'https://dropa.darlan-mab.workers.dev/?ref=ENIGMA-ABC123',
+    );
+
+    final ghStudioUri = Uri.parse('https://dnstecnologia.github.io/oenigma/studio/');
+    expect(
+      AppLinks.playerEventInviteUrl('ev123', currentBase: ghStudioUri, isWeb: true),
+      'https://dnstecnologia.github.io/oenigma/?eventId=ev123',
     );
 
     expect(
